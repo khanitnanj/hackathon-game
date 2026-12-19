@@ -1,9 +1,9 @@
-import { DUCKS, DUCK_TYPES, aimDuck, duckPositionAt, makeDucks, validDuckPoint } from '../shared/ducks.js';
+import { DUCKS, DUCK_TYPES, aimDuck, duckPositionAt, makeDucks, randomDuckType, validDuckPoint } from '../shared/ducks.js';
 
 function startFlight(room, now, random) {
   const a = room.arcade;
   a.flight++; a.stage = 'flying'; a.stageEndsAt = now + DUCKS.flightMs;
-  a.ducks = makeDucks(a.flight, now, random);
+  a.ducks = makeDucks(a.flight, now, random, a.tournamentTypes?.slice((a.flight - 1) * 2, a.flight * 2));
   for (const player of room.players) {
     player.ammo = DUCKS.ammo;
     if (player.bot) a.nextBots[player.id] = now + 700 + random() * 700;
@@ -35,8 +35,13 @@ function shoot(room, player, point, now) {
 }
 
 export const duckMode = {
-  init(room, now) {
+  init(room, now, random = Math.random) {
     room.arcade = { stage: 'ready', stageEndsAt: now + DUCKS.readyMs, flight: 0, ducks: [], results: [], nextBots: {} };
+    if (room.tournament) {
+      const types = Array.from({ length: DUCKS.flights * 2 }, () => randomDuckType(random));
+      room.arcade.tournamentTypes = types;
+      room.arcade.tournamentCeiling = types.reduce((sum, type) => sum + DUCK_TYPES[type].points, DUCKS.perfect);
+    }
     for (const player of room.players) player.ammo = 0;
   },
   shoot,

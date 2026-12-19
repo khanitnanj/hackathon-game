@@ -105,7 +105,7 @@ export function createArena(canvas, onShoot, onEmpty) {
           const arm = new THREE.Mesh(boxGeo, mat(color)); arm.scale.set(.18, .18, .55); arm.position.set(side * .3, 1.35, -.3); group.add(arm);
         }
         const blaster = new THREE.Mesh(boxGeo, mat('#f8faff')); blaster.scale.set(.17, .2, .6); blaster.position.set(.25, 1.4, -.65); group.add(blaster);
-        const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTexture(`${player.seat + 1}  ${player.name}`, color, '#f9fbff'), transparent: true }));
+        const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTexture(`${player.seat + 1}  ${player.teamName ?? player.name}`, color, '#f9fbff'), transparent: true }));
         label.position.y = 2.65; label.scale.set(2.4, .6, 1); group.add(label); group.userData.label = label;
         group.position.set(SEATS[player.seat].x * .88, -.1, SEATS[player.seat].z * .88); group.rotation.y = SEATS[player.seat].yaw;
         scene.add(group); avatars.set(player.id, group);

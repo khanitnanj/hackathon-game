@@ -148,7 +148,13 @@ export function createDuckScene(canvas, onShoot) {
   return {
     sync(next, id) { state = next; myId = id; offset = (next?.now || Date.now()) - Date.now(); if (!active) draw(); },
     setActive(value) { active = value; resume(); },
-    burst(event) { if (!event.target || event.mode !== 'ducks') return; const player = state?.players.find(p => p.id === event.player); effects.push({ x: event.target.x, y: event.target.y, delta: event.delta, name: player?.name || 'Player', color: player?.color || '#fff8cf', at: performance.now() }); if (!active) draw(); },
+    burst(event) {
+      if (!event.target || event.mode !== 'ducks') return;
+      const player = state?.players.find(p => p.id === event.player);
+      const delta = event.tourDelta === undefined ? event.delta : (event.tourDelta / 100).toFixed(2);
+      effects.push({ x: event.target.x, y: event.target.y, delta, name: player?.teamName ?? player?.name ?? 'Player', color: player?.color || '#fff8cf', at: performance.now() });
+      if (!active) draw();
+    },
     dispose() {
       disposed = true; cancelAnimationFrame(raf); observer.disconnect();
       canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerleave', leave); canvas.removeEventListener('pointerdown', fire); document.removeEventListener('visibilitychange', resume);

@@ -27,10 +27,15 @@ export function duckParts(type, flap = 0) {
   return parts;
 }
 
-export function makeDucks(flight, now, random = Math.random) {
+export function randomDuckType(random) {
+  const roll = random();
+  return roll < .5 ? 0 : roll < .82 ? 1 : 2;
+}
+
+export function makeDucks(flight, now, random = Math.random, types) {
   const firstEdge = Math.floor(random() * 3), secondEdge = (firstEdge + 1 + Math.floor(random() * 2)) % 3;
   return [0, 1].map(index => {
-    const edge = index ? secondEdge : firstEdge, roll = random(), type = roll < .5 ? 0 : roll < .82 ? 1 : 2, speed = DUCK_TYPES[type].speed;
+    const edge = index ? secondEdge : firstEdge, type = types?.[index] ?? randomDuckType(random), speed = DUCK_TYPES[type].speed;
     const along = random(), x = edge === 0 ? .22 + along * .56 : edge === 1 ? .065 : .935, y = edge === 0 ? .7 : .3 + along * .3;
     const vx = (x < .5 ? 1 : -1) * (.12 + random() * .025) * speed, vy = (y < .43 ? 1 : -1) * (.14 + random() * .03) * speed;
     return { id: `duck-${flight}-${index}`, type, x, y, vx, vy, spawnAt: now, status: 'flying' };

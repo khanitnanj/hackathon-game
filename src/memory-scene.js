@@ -1,4 +1,9 @@
 import { MEMORY, makeMemoryRound, memoryPositionAt } from '../shared/memory.js';
+import { TOURNAMENT_POINTS } from '../shared/tournament.js';
+import { tourDeltaText } from './tournament-ui.js';
+
+const starPoints = tourDeltaText(TOURNAMENT_POINTS.memoryStar);
+const forbiddenPoints = tourDeltaText(-TOURNAMENT_POINTS.memoryForbidden);
 
 const PHASES = {
   memorize: ['จำให้แม่น!', 'ดาว +3  ·  กากบาท −3'],
@@ -18,7 +23,7 @@ export function createMemoryScene(canvas, onShoot) {
   const effects = [], tracers = [];
   const previousCursor = canvas.style.cursor;
   canvas.style.cursor = 'crosshair';
-  canvas.setAttribute('aria-label', 'เกมจำและแย่งยิงลูกโป่ง 13 ลูก จำดาวบวก 3 และกากบาทลบ 3 ยิงได้คนละหนึ่งนัดเมื่อขึ้นคำว่ายิง');
+  canvas.setAttribute('aria-label', 'จำดาวและระวังลูกกากบาทในกลุ่มลูกโป่ง 13 ลูก ยิงได้คนละหนึ่งนัดเมื่อขึ้นคำว่ายิง');
 
   function pill(x, y, w, h, fill, stroke) {
     ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2);
@@ -89,7 +94,7 @@ export function createMemoryScene(canvas, onShoot) {
       ctx.setLineDash([4, 6]); ctx.strokeStyle = player?.color || '#80918d'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
       ctx.globalAlpha = 1;
       pill(-48, -10, 96, 24, player?.color || '#637f86');
-      text((player?.name || 'ยิงแล้ว').slice(0, 10), 0, 2, 12, '#fff', 700);
+      text((player?.teamName ?? player?.name ?? 'ยิงแล้ว').slice(0, 10), 0, 2, 12, '#fff', 700);
       ctx.restore(); return;
     }
     ctx.strokeStyle = '#6f8780'; ctx.lineWidth = 1.5;
@@ -111,12 +116,14 @@ export function createMemoryScene(canvas, onShoot) {
     ctx.beginPath(); ctx.ellipse(-15, -16, 13, 22, .4, Math.PI, Math.PI * 1.55); ctx.stroke();
     if (special) mark(ball.role, 0, -1);
     if (revealed && special) {
-      pill(-32, 65, 64, 27, ball.role === 'star' ? '#fff2b4' : '#ffded6', ball.role === 'star' ? '#b98c2e' : '#c07d72');
-      text(ball.role === 'star' ? '+3' : '−3', 0, 79, 21, ball.role === 'star' ? '#79530d' : '#8e3a3d', 800);
+      const isStar = ball.role === 'star';
+      const label = state?.tournament ? isStar ? starPoints : forbiddenPoints : isStar ? '+3' : '−3';
+      pill(-40, 65, 80, 27, isStar ? '#fff2b4' : '#ffded6', isStar ? '#b98c2e' : '#c07d72');
+      text(label, 0, 79, state?.tournament ? 17 : 21, isStar ? '#79530d' : '#8e3a3d', 800);
     }
     if (revealed && claimed) {
       pill(-45, -74, 90, 22, player?.color || '#637f86');
-      text((player?.name || 'ยิงแล้ว').slice(0, 10), 0, -63, 12, '#fff', 700);
+      text((player?.teamName ?? player?.name ?? 'ยิงแล้ว').slice(0, 10), 0, -63, 12, '#fff', 700);
     }
     ctx.restore();
   }
@@ -128,7 +135,9 @@ export function createMemoryScene(canvas, onShoot) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     ctx.setTransform(scale * dpr, 0, 0, scale * dpr, left * dpr, top * dpr);
     background();
-    const [title, subtitle] = PHASES[board.stage] || PHASES.memorize;
+    const [title, hint] = PHASES[board.stage] || PHASES.memorize;
+    const subtitle = state?.tournament && (board.stage === 'memorize' || board.stage === 'reveal')
+      ? `ดาว ${starPoints}  ·  กากบาท ${forbiddenPoints}` : hint;
     const localPlayer = state?.players?.find(p => p.id === myId);
     const used = board.stage === 'fire' && (firedRound === board.round || localPlayer?.ammo === 0);
     text(used ? 'ยิงแล้ว!' : title, 500, 63, 32, board.stage === 'fire' ? '#236a60' : '#263c52', 800);
@@ -229,7 +238,9 @@ export function createMemoryScene(canvas, onShoot) {
       const point = event.target || event.point;
       if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
       const delta = event.delta || 0;
-      effects.push({ x: point.x, y: point.y, at: performance.now(), label: delta > 0 ? `+${delta}` : delta < 0 ? `−${-delta}` : event.stolen ? 'ช้าไป!' : '0', color: delta > 0 ? '#8c640f' : delta < 0 ? '#a53947' : '#285969' });
+      const label = event.tourDelta !== undefined ? tourDeltaText(event.tourDelta)
+        : delta > 0 ? `+${delta}` : delta < 0 ? `−${-delta}` : event.stolen ? 'ช้าไป!' : '0';
+      effects.push({ x: point.x, y: point.y, at: performance.now(), label, color: delta > 0 ? '#8c640f' : delta < 0 ? '#a53947' : '#285969' });
       if (effects.length > 16) effects.shift();
     },
     dispose() {

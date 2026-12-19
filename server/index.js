@@ -3,12 +3,21 @@ import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { networkInterfaces } from 'node:os';
 import { connectArena } from './game-server.js';
+import { TournamentStore } from './tournament.js';
 
 const production = process.argv.includes('--production');
 const port = Number(process.env.PORT || 3001);
 const root = resolve(import.meta.dirname, '..');
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
-const vite = production ? null : await (await import('vite')).createServer({ root, server: { middlewareMode: true }, appType: 'spa' });
+const vite = production ? null : await (await import('vite')).createServer({
+  root,
+  server: {
+    middlewareMode: true,
+    watch: { ignored: ['**/results/**'] },
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/results/**'] },
+  },
+  appType: 'spa',
+});
 const server = createServer(async (req, res) => {
   if (vite) { vite.middlewares(req, res); return; }
   try {
@@ -21,9 +30,9 @@ const server = createServer(async (req, res) => {
     res.end(body);
   } catch { res.writeHead(404).end('Not found'); }
 });
-const { wss } = connectArena(server);
+const { wss } = connectArena(server, { tournamentStore: new TournamentStore(resolve(root, 'results/tournaments')) });
 server.listen(port, '0.0.0.0', () => {
-  console.log(`Balloon Brawl ready: http://localhost:${port}`);
+  console.log(`AIM PARTY ready: http://localhost:${port}`);
   for (const addresses of Object.values(networkInterfaces())) for (const address of addresses || []) {
     if (address.family === 'IPv4' && !address.internal) console.log(`LAN: http://${address.address}:${port}`);
   }
