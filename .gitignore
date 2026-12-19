@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-*/
+artifacts/*
+!artifacts/tournament-plan.md
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+results/

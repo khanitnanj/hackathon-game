@@ -1,0 +1,276 @@
+{
+  "recordedAt": "2026-12-19T09:42:08.546Z",
+  "mode": "brawl",
+  "method": "Real browser mouse events, one agent-operated client with three practice bots; no game state injection. Times relative to the playing phase, not the countdown.",
+  "timeline": [
+    {
+      "key": "start",
+      "label": "Match starts: four sides, ten active balls each, twenty-ball quota.",
+      "timeMs": 19,
+      "image": "01-start.png",
+      "remaining": 80,
+      "speed": 1,
+      "players": [
+        {
+          "id": "ef898363-2867-4990-99a3-4b90279b0872",
+          "name": "YOU",
+          "score": 0,
+          "sabotaged": 0,
+          "denied": 0
+        },
+        {
+          "id": "bot-1",
+          "name": "PIXEL",
+          "score": 0,
+          "sabotaged": 0,
+          "denied": 0
+        },
+        {
+          "id": "bot-2",
+          "name": "BUG",
+          "score": 0,
+          "sabotaged": 0,
+          "denied": 0
+        },
+        {
+          "id": "bot-3",
+          "name": "MERGE",
+          "score": 0,
+          "sabotaged": 0,
+          "denied": 0
+        }
+      ]
+    },
+    {
+      "key": "first-hit",
+      "label": "The player claims an own-color ball for one point.",
+      "timeMs": 201,
+      "image": "02-first-hit.png",
+      "remaining": 79,
+      "speed": 1,
+      "players": [
+        {
+          "id": "ef898363-2867-4990-99a3-4b90279b0872",
+          "name": "YOU",
+          "score": 1,
+          "sabotaged": 0,
+          "denied": 0
+        },
+        {
+          "id": "bot-1",
+          "name": "PIXEL",
+          "score": 0,
+          "sabotaged": 0,
+          "denied": 0
+        },
+        {
+          "id": "bot-2",
+          "name": "BUG",
+          "score": 0,
+          "sabotaged": 0,
+          "denied": 0
+        },
+        {
+          "id": "bot-3",
+          "name": "MERGE",
+          "score": 0,
+          "sabotaged": 0,
+          "denied": 0
+        }
+      ]
+    },
+    {
+      "key": "unlock",
+      "label": "Own quota cleared: sabotage is unlocked.",
+      "timeMs": 6281,
+      "image": "03-unlock.png",
+      "remaining": 50,
+      "speed": 1,
+      "players": [
+        {
+          "id": "ef898363-2867-4990-99a3-4b90279b0872",
+          "name": "YOU",
+          "score": 20,
+          "sabotaged": 0,
+          "denied": 0
+        },
+        {
+          "id": "bot-1",
+          "name": "PIXEL",
+          "score": 1,
+          "sabotaged": 0,
+          "denied": 0
+        },
+        {
+          "id": "bot-2",
+          "name": "BUG",
+          "score": 4,
+          "sabotaged": 0,
+          "denied": 0
+        },
+        {
+          "id": "bot-3",
+          "name": "MERGE",
+          "score": 5,
+          "sabotaged": 0,
+          "denied": 0
+        }
+      ]
+    },
+    {
+      "key": "sabotage",
+      "label": "A rival ball is removed; its owner loses that scoring opportunity.",
+      "timeMs": 6568,
+      "image": "04-sabotage.png",
+      "remaining": 49,
+      "speed": 1,
+      "players": [
+        {
+          "id": "ef898363-2867-4990-99a3-4b90279b0872",
+          "name": "YOU",
+          "score": 20,
+          "sabotaged": 1,
+          "denied": 0
+        },
+        {
+          "id": "bot-1",
+          "name": "PIXEL",
+          "score": 1,
+          "sabotaged": 0,
+          "denied": 1
+        },
+        {
+          "id": "bot-2",
+          "name": "BUG",
+          "score": 4,
+          "sabotaged": 0,
+          "denied": 0
+        },
+        {
+          "id": "bot-3",
+          "name": "MERGE",
+          "score": 5,
+          "sabotaged": 0,
+          "denied": 0
+        }
+      ]
+    },
+    {
+      "key": "rush",
+      "label": "Final twenty unresolved balls: speed ramps up as balls disappear.",
+      "timeMs": 12645,
+      "image": "05-rush.png",
+      "remaining": 20,
+      "speed": 1,
+      "players": [
+        {
+          "id": "ef898363-2867-4990-99a3-4b90279b0872",
+          "name": "YOU",
+          "score": 20,
+          "sabotaged": 20,
+          "denied": 0
+        },
+        {
+          "id": "bot-1",
+          "name": "PIXEL",
+          "score": 5,
+          "sabotaged": 0,
+          "denied": 5
+        },
+        {
+          "id": "bot-2",
+          "name": "BUG",
+          "score": 6,
+          "sabotaged": 0,
+          "denied": 7
+        },
+        {
+          "id": "bot-3",
+          "name": "MERGE",
+          "score": 9,
+          "sabotaged": 0,
+          "denied": 8
+        }
+      ]
+    },
+    {
+      "key": "last-ball",
+      "label": "One ball remains at 2.5 times speed.",
+      "timeMs": 16631,
+      "image": "06-last-ball.png",
+      "remaining": 1,
+      "speed": 2.5,
+      "players": [
+        {
+          "id": "ef898363-2867-4990-99a3-4b90279b0872",
+          "name": "YOU",
+          "score": 20,
+          "sabotaged": 31,
+          "denied": 0
+        },
+        {
+          "id": "bot-1",
+          "name": "PIXEL",
+          "score": 7,
+          "sabotaged": 0,
+          "denied": 12
+        },
+        {
+          "id": "bot-2",
+          "name": "BUG",
+          "score": 9,
+          "sabotaged": 0,
+          "denied": 11
+        },
+        {
+          "id": "bot-3",
+          "name": "MERGE",
+          "score": 11,
+          "sabotaged": 1,
+          "denied": 9
+        }
+      ]
+    },
+    {
+      "key": "results",
+      "label": "All remaining quotas cleared: results appear before sixty seconds.",
+      "timeMs": 16931,
+      "image": "07-results.png",
+      "remaining": 0,
+      "speed": 2.5,
+      "players": [
+        {
+          "id": "ef898363-2867-4990-99a3-4b90279b0872",
+          "name": "YOU",
+          "score": 20,
+          "sabotaged": 32,
+          "denied": 0
+        },
+        {
+          "id": "bot-1",
+          "name": "PIXEL",
+          "score": 7,
+          "sabotaged": 0,
+          "denied": 13
+        },
+        {
+          "id": "bot-2",
+          "name": "BUG",
+          "score": 9,
+          "sabotaged": 0,
+          "denied": 11
+        },
+        {
+          "id": "bot-3",
+          "name": "MERGE",
+          "score": 11,
+          "sabotaged": 1,
+          "denied": 9
+        }
+      ]
+    }
+  ],
+  "clicks": 53,
+  "finalPhase": "results",
+  "durationMs": 16931
+}

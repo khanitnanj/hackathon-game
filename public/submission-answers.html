@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Team submission answers | AIM PARTY</title><style>*{box-sizing:border-box}body{margin:0;background:#edf3fc;color:#17283f;font:17px/1.6 system-ui,sans-serif}header{background:#122440;color:white;padding:38px max(20px,calc((100vw - 1040px)/2))}h1{font-size:clamp(30px,5vw,48px);line-height:1.1;margin:8px 0 18px;letter-spacing:-.035em}header p{max-width:850px;color:#d7e5fc}nav{display:flex;gap:20px;flex-wrap:wrap}a{color:#2159bc;text-underline-offset:4px}header a{color:#b9d5ff}main{max-width:1080px;margin:auto;padding:28px 20px 56px}section,figure,details{margin:0 0 22px;background:white;border:1px solid #c9d7ed;border-radius:14px;padding:24px;box-shadow:0 3px 12px #132b4c08}h2{margin:0 0 12px;font-size:23px;color:#2159bc}.answer{white-space:pre-wrap;overflow-wrap:anywhere}img{display:block;max-width:100%;height:auto;background:#122440;border-radius:8px}figure{padding:16px}figcaption{padding:14px 4px 0}figcaption strong{font-size:21px;color:#2159bc}.meta{color:#4b6080;font-size:15px}textarea{display:block;width:100%;height:24rem;font:14px/1.5 ui-monospace,monospace;margin-top:14px;padding:14px;border:1px solid #a8bde0;border-radius:7px}summary{cursor:pointer;font-weight:700}a:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px solid #e18b18;outline-offset:5px}.notice{border-left:5px solid #2159bc}footer{max-width:1040px;margin:0 auto;padding:0 20px 30px;color:#4b6080}@media(max-width:600px){section,details{padding:18px}header{padding:28px 20px}figure{padding:10px}main{padding:20px 12px}}@media print{body{background:white}header{background:white;color:#17283f;padding:0}header p{color:#17283f}nav,details{display:none}section,figure{break-inside:avoid;box-shadow:none}main{padding:10px}}</style></head><body><header><p>TEAM 1 · KHANITNAN / KAY / YING</p><h1>Team submission answers</h1><p>AIM PARTY · precision, memory, and friendly rivalry</p><nav aria-label="Submission navigation"><a href="/">Play AIM PARTY</a><a href="/submission-answers.html">Submission answers</a><a href="/submission-evidence/index.html">Playtest evidence</a></nav></header><main><section class="notice"><h2>Ready to copy into the team document</h2><p>All 22 supplied field codes are included below. The team document has not been edited. Public hosting, four physical devices, and Tournament remain unverified or pending.</p></section><details><summary>Select and copy all answers</summary><label for="all-answers">Click inside the text, select all, then copy.</label><textarea id="all-answers" readonly># AIM PARTY | Team 1 submission answers
+
+Prepared against all supplied field codes and word limits. This file is ready to copy into the team Google Doc; it has not been entered there because Chrome control is unavailable. Tournament is future work. The current build offers four standalone games.
+
+## B1
+
+Team 1: Khanitnan, Kay, Ying.
+
+## B2
+
+AIM PARTY
+
+## B3
+
+A four-player browser aim party where precision, memory, and rivalry turn target practice into friendly competition.
+
+## B4
+
+http://10.42.11.119:3001/
+
+LAN only: the judge must be on the same reachable company network. Public hosting and private/incognito-window access have not been verified.
+
+## B5
+
+Four simultaneous players; empty seats can be filled by bots. Balloon Brawl: up to 60 seconds. Peek &amp; Decoy: 60 seconds. Retro Duck Hunt: eight pairs, variable duration; approximately 20 seconds observed with bots. Shuffle &amp; Shoot: eight rounds, up to 48.36 seconds. Durations exclude briefing/countdown.
+
+## C1
+
+In Balloon Brawl, your success becomes your rival&#x27;s problem. Clearing your own targets unlocks sabotage, so accuracy changes from earning points to denying opponents their remaining opportunities. The tension is deciding who to pressure after you finish.
+
+## C2
+
+Like Aim Lab, but four friends compete through shared targets, sabotage, memory challenges, and nostalgic duck shooting instead of only practicing alone.
+
+## G1
+
+1. Choose a mini-game and join a shared room.
+2. Read the briefing and countdown.
+3. Shoot to score; race for shared targets or clear your quota to deny rivals.
+4. Compare results, rematch, and change tactics.
+
+## G2
+
+Brawl: clear your quota, then deny rivals. Peek: prioritize bandits and conserve two bullets. Ducks: track unpredictable launches and select valuable colors. Shuffle: follow the star, avoid the forbidden balloon, and shoot first. Shared claims reward speed; misses waste scarce shots.
+
+## G3
+
+Recorded browser playtest: one agent-operated mouse client and three practice bots, using actual input and server scoring. Times start when play opens, after the countdown. These are captured event times, not invented replay examples.
+
+- 00:00.019: Match starts: four sides, ten active balls each, twenty-ball quota.
+- 00:00.201: The player claims an own-color ball for one point.
+- 00:06.281: Own quota cleared: sabotage is unlocked.
+- 00:06.568: A rival ball is removed; its owner loses that scoring opportunity.
+- 00:12.645: Final twenty unresolved balls: speed ramps up as balls disappear.
+- 00:16.631: One ball remains at 2.5 times speed.
+- 00:16.931: All remaining quotas cleared: results appear before sixty seconds.
+
+Evidence gallery: http://10.42.11.119:3001/submission-evidence/index.html
+Raw timing log: /submission-evidence/timeline.json
+
+## G4
+
+The project owner reported duck rounds ending while players were still enjoying them and predictable spawn camping. We extended rounds and randomized launches. Feedback also led to identical black shuffle balloons, faster swaps, and Brawl acceleration.
+
+## G5
+
+![AIM PARTY mode selection](/submission-evidence/aim-party-home.png)
+
+![Balloon Brawl final rush on the running build](/submission-evidence/brawl-rush-production.png)
+
+## R1
+
+Open the LAN URL on a reachable network. Choose a mini-game, enter a nickname, and create a room. Share its five-character code or link with up to three friends. Each player uses their own browser/device. The host starts; bots fill empty seats. Alternatively, choose practice with bots. Read the briefing, aim with the mouse, and click to shoot. Compare the result table, then rematch or choose another game.
+
+## R2
+
+Move the mouse to aim; left-click to shoot. Brawl and Peek also offer optional FPS mouse look, sensitivity and FOV settings; Esc releases pointer lock. Peek refills two bullets per 1.5-second wave, Ducks three per pair, and Shuffle one per round. Refills are automatic. Real simultaneous play uses one browser/device per player; multiple ordinary mice on one computer share a cursor.
+
+## R3
+
+Highest score wins; equal highest scores share the win.
+
+- Balloon Brawl: own ball +1. Clearing your remaining quota unlocks sabotage; denying a rival&#x27;s ball gives no extra points. Finish when every quota is resolved or 60 seconds expires.
+- Peek &amp; Decoy: bandit +1, princess −2, minimum score zero. Misses score zero. Finish after 60 seconds.
+- Retro Duck Hunt: black 500, blue 1,000, red 1,500. The first valid hit claims each duck. Claim all sixteen personally for a 10,000 bonus. Finish after eight pairs.
+- Shuffle &amp; Shoot: star +3, forbidden −3, normal or miss 0. Scores may be negative. First valid hit claims the balloon; later shots at it earn zero. Finish after eight rounds.
+
+## R4
+
+The server validates shots, ammunition, deadlines, and first claims. Shared motion is deterministic; launches and shuffles are server-generated. Peek gives equivalent private waves. Rematch resets scores, ammunition and targets, and removes practice bots. Latency and automated aiming remain limitations.
+
+## R5
+
+Automated aiming or client-state inspection can outperform humans; there is no production anti-cheat. First-arrival claims can favor lower-latency players. Room codes are invitations, not authentication. Rooms and scores are held in memory and disappear on restart; there are no persistent accounts or mid-round reconnect recovery. Four physical devices have not been tested simultaneously.
+
+## D1
+
+Turn target practice into a company party. AIM PARTY brings four friends together for moving-ball sabotage, tactical peek decisions, nostalgic duck races, and memory-based balloon claims. Open a browser, share a room, and compete across four distinct aiming challenges; bots make the game immediately playable.
+
+## D2
+
+1. Join the same reachable LAN and open http://10.42.11.119:3001/.
+2. Choose Retro Duck Hunt, enter a nickname, and start practice with bots for a quick demo.
+3. Click moving ducks, compare the result table after eight pairs, then rematch or choose another mini-game.
+
+## J1
+
+AI workflow: Codex and parallel agents helped implement separate games, integrate shared interfaces, write tests, and review behavior. Used skills include web-game-playtest, procedural-gen and modern-web-guidance. The team iterated from user feedback, then checked real browser interactions.
+
+Stack: JavaScript ES modules, Node.js 22+, Vite 7, Three.js 0.184, Canvas 2D, Web Audio, and ws 8 for authoritative WebSocket multiplayer. Current access is localhost/LAN; public hosting is not verified.
+
+Evidence: the latest automated run passes 63/63 tests, including real four-client WebSocket races, per-player ammunition, rejected early/extra shots, synchronized scores, rematches, and isolated rooms. Browser QA records actual clicks, completed rounds, screenshots and results. Additional checks cover 22,400 moving duck hit positions and 240,000 ball-position comparisons during speed changes.
+
+## J2
+
+One Mac reached the LAN game through Safari while Chrome failed. Safari provided a workaround; Chrome permission/network behavior was not conclusively resolved. Refresh after an update and create a new room after a server restart, because room state is in memory. Simultaneous play on four physical devices remains unverified.
+
+Tournament is pending: ordered stages, Ready flow, cumulative scores and deductions across all four games, and JSON result export are future work rather than completed features.
+
+## J3
+
+Khanitnan — Balloon Brawl and Peek &amp; Decoy.
+
+Kay — Shuffle &amp; Shoot.
+
+Ying — Retro Duck Hunt.
+</textarea></details><section id="B1"><h2>B1</h2><div class="answer">Team 1: Khanitnan, Kay, Ying.</div></section><section id="B2"><h2>B2</h2><div class="answer">AIM PARTY</div></section><section id="B3"><h2>B3</h2><div class="answer">A four-player browser aim party where precision, memory, and rivalry turn target practice into friendly competition.</div></section><section id="B4"><h2>B4</h2><div class="answer">http://10.42.11.119:3001/
+
+LAN only: the judge must be on the same reachable company network. Public hosting and private/incognito-window access have not been verified.</div></section><section id="B5"><h2>B5</h2><div class="answer">Four simultaneous players; empty seats can be filled by bots. Balloon Brawl: up to 60 seconds. Peek &amp; Decoy: 60 seconds. Retro Duck Hunt: eight pairs, variable duration; approximately 20 seconds observed with bots. Shuffle &amp; Shoot: eight rounds, up to 48.36 seconds. Durations exclude briefing/countdown.</div></section><section id="C1"><h2>C1</h2><div class="answer">In Balloon Brawl, your success becomes your rival&#x27;s problem. Clearing your own targets unlocks sabotage, so accuracy changes from earning points to denying opponents their remaining opportunities. The tension is deciding who to pressure after you finish.</div></section><section id="C2"><h2>C2</h2><div class="answer">Like Aim Lab, but four friends compete through shared targets, sabotage, memory challenges, and nostalgic duck shooting instead of only practicing alone.</div></section><section id="G1"><h2>G1</h2><div class="answer">1. Choose a mini-game and join a shared room.
+2. Read the briefing and countdown.
+3. Shoot to score; race for shared targets or clear your quota to deny rivals.
+4. Compare results, rematch, and change tactics.</div></section><section id="G2"><h2>G2</h2><div class="answer">Brawl: clear your quota, then deny rivals. Peek: prioritize bandits and conserve two bullets. Ducks: track unpredictable launches and select valuable colors. Shuffle: follow the star, avoid the forbidden balloon, and shoot first. Shared claims reward speed; misses waste scarce shots.</div></section><section id="G3"><h2>G3</h2><div class="answer">Recorded browser playtest: one agent-operated mouse client and three practice bots, using actual input and server scoring. Times start when play opens, after the countdown. These are captured event times, not invented replay examples.
+
+- 00:00.019: Match starts: four sides, ten active balls each, twenty-ball quota.
+- 00:00.201: The player claims an own-color ball for one point.
+- 00:06.281: Own quota cleared: sabotage is unlocked.
+- 00:06.568: A rival ball is removed; its owner loses that scoring opportunity.
+- 00:12.645: Final twenty unresolved balls: speed ramps up as balls disappear.
+- 00:16.631: One ball remains at 2.5 times speed.
+- 00:16.931: All remaining quotas cleared: results appear before sixty seconds.
+
+Evidence gallery: http://10.42.11.119:3001/submission-evidence/index.html
+Raw timing log: /submission-evidence/timeline.json</div></section><section id="G4"><h2>G4</h2><div class="answer">The project owner reported duck rounds ending while players were still enjoying them and predictable spawn camping. We extended rounds and randomized launches. Feedback also led to identical black shuffle balloons, faster swaps, and Brawl acceleration.</div></section><section id="G5"><h2>G5</h2><a href="/submission-evidence/aim-party-home.png"><img src="/submission-evidence/aim-party-home.png" width="1280" height="720" alt="AIM PARTY mode selection" loading="lazy"></a><p>AIM PARTY mode selection</p><a href="/submission-evidence/brawl-rush-production.png"><img src="/submission-evidence/brawl-rush-production.png" width="1280" height="720" alt="Balloon Brawl final rush on the running build" loading="lazy"></a><p>Balloon Brawl final rush on the running build</p></section><section id="R1"><h2>R1</h2><div class="answer">Open the LAN URL on a reachable network. Choose a mini-game, enter a nickname, and create a room. Share its five-character code or link with up to three friends. Each player uses their own browser/device. The host starts; bots fill empty seats. Alternatively, choose practice with bots. Read the briefing, aim with the mouse, and click to shoot. Compare the result table, then rematch or choose another game.</div></section><section id="R2"><h2>R2</h2><div class="answer">Move the mouse to aim; left-click to shoot. Brawl and Peek also offer optional FPS mouse look, sensitivity and FOV settings; Esc releases pointer lock. Peek refills two bullets per 1.5-second wave, Ducks three per pair, and Shuffle one per round. Refills are automatic. Real simultaneous play uses one browser/device per player; multiple ordinary mice on one computer share a cursor.</div></section><section id="R3"><h2>R3</h2><div class="answer">Highest score wins; equal highest scores share the win.
+
+- Balloon Brawl: own ball +1. Clearing your remaining quota unlocks sabotage; denying a rival&#x27;s ball gives no extra points. Finish when every quota is resolved or 60 seconds expires.
+- Peek &amp; Decoy: bandit +1, princess −2, minimum score zero. Misses score zero. Finish after 60 seconds.
+- Retro Duck Hunt: black 500, blue 1,000, red 1,500. The first valid hit claims each duck. Claim all sixteen personally for a 10,000 bonus. Finish after eight pairs.
+- Shuffle &amp; Shoot: star +3, forbidden −3, normal or miss 0. Scores may be negative. First valid hit claims the balloon; later shots at it earn zero. Finish after eight rounds.</div></section><section id="R4"><h2>R4</h2><div class="answer">The server validates shots, ammunition, deadlines, and first claims. Shared motion is deterministic; launches and shuffles are server-generated. Peek gives equivalent private waves. Rematch resets scores, ammunition and targets, and removes practice bots. Latency and automated aiming remain limitations.</div></section><section id="R5"><h2>R5</h2><div class="answer">Automated aiming or client-state inspection can outperform humans; there is no production anti-cheat. First-arrival claims can favor lower-latency players. Room codes are invitations, not authentication. Rooms and scores are held in memory and disappear on restart; there are no persistent accounts or mid-round reconnect recovery. Four physical devices have not been tested simultaneously.</div></section><section id="D1"><h2>D1</h2><div class="answer">Turn target practice into a company party. AIM PARTY brings four friends together for moving-ball sabotage, tactical peek decisions, nostalgic duck races, and memory-based balloon claims. Open a browser, share a room, and compete across four distinct aiming challenges; bots make the game immediately playable.</div></section><section id="D2"><h2>D2</h2><div class="answer">1. Join the same reachable LAN and open http://10.42.11.119:3001/.
+2. Choose Retro Duck Hunt, enter a nickname, and start practice with bots for a quick demo.
+3. Click moving ducks, compare the result table after eight pairs, then rematch or choose another mini-game.</div></section><section id="J1"><h2>J1</h2><div class="answer">AI workflow: Codex and parallel agents helped implement separate games, integrate shared interfaces, write tests, and review behavior. Used skills include web-game-playtest, procedural-gen and modern-web-guidance. The team iterated from user feedback, then checked real browser interactions.
+
+Stack: JavaScript ES modules, Node.js 22+, Vite 7, Three.js 0.184, Canvas 2D, Web Audio, and ws 8 for authoritative WebSocket multiplayer. Current access is localhost/LAN; public hosting is not verified.
+
+Evidence: the latest automated run passes 63/63 tests, including real four-client WebSocket races, per-player ammunition, rejected early/extra shots, synchronized scores, rematches, and isolated rooms. Browser QA records actual clicks, completed rounds, screenshots and results. Additional checks cover 22,400 moving duck hit positions and 240,000 ball-position comparisons during speed changes.</div></section><section id="J2"><h2>J2</h2><div class="answer">One Mac reached the LAN game through Safari while Chrome failed. Safari provided a workaround; Chrome permission/network behavior was not conclusively resolved. Refresh after an update and create a new room after a server restart, because room state is in memory. Simultaneous play on four physical devices remains unverified.
+
+Tournament is pending: ordered stages, Ready flow, cumulative scores and deductions across all four games, and JSON result export are future work rather than completed features.</div></section><section id="J3"><h2>J3</h2><div class="answer">Khanitnan — Balloon Brawl and Peek &amp; Decoy.
+
+Kay — Shuffle &amp; Shoot.
+
+Ying — Retro Duck Hunt.</div></section></main><footer>AIM PARTY · Hackathon submission · Four standalone mini-games</footer></body></html>
