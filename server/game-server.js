@@ -14,8 +14,9 @@ function reset(player) { Object.assign(player, { score: 0, shots: 0, ammo: 0, hi
 const allTeams = room => room.players.length === RULES.maxPlayers && room.players.every(player => player.connected);
 
 export class Arena {
-  constructor({ now = Date.now, random = Math.random, seconds = RULES.seconds, countdown = RULES.countdown, tournamentStore } = {}) {
+  constructor({ now = Date.now, random = Math.random, seconds = RULES.seconds, countdown = RULES.countdown, tournamentStore, singleTournament = false } = {}) {
     Object.assign(this, { now, random, seconds, countdown, tournamentStore, rooms: new Map() });
+    if (singleTournament) this.inviteCode = this.newRoom('tournament').code;
   }
   error(client, message) { client.send({ type: 'error', message }); }
   snapshot(room, viewerId) {
@@ -43,6 +44,7 @@ export class Arena {
     for (const p of room.players) if (p.client && (room.mode !== 'peek' || p.id === player.id)) p.client.send(event);
   }
   addPlayer(room, client, name) {
+    room.host ??= client.id;
     const seat = SEATS.findIndex((_, index) => !room.players.some(p => p.seat === index));
     const player = { id: client.id, name: cleanName(name), seat, color: COLORS[seat], bot: false, connected: true, client };
     reset(player); room.players.push(player); client.room = room.code;
@@ -56,15 +58,20 @@ export class Arena {
     client.send(joined); this.broadcast(room);
   }
   create(client, name, mode = 'brawl') {
+    if (this.inviteCode) return this.error(client, 'ใช้ลิงก์เชิญเพื่อเข้าห้อง Tournament นี้');
     if (!['brawl', 'peek', 'ducks', 'memory', 'tournament'].includes(mode)) return this.error(client, 'ไม่พบโหมดนี้');
     if (this.rooms.size >= 200) return this.error(client, 'ห้องเต็มชั่วคราว ลองใหม่อีกครั้ง');
     this.leave(client);
+    this.addPlayer(this.newRoom(mode), client, name);
+  }
+  newRoom(mode) {
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let code;
     do { code = Array.from({ length: 5 }, () => alphabet[Math.floor(this.random() * alphabet.length)]).join(''); } while (this.rooms.has(code) || this.tournamentStore?.codes.has(code));
-    const room = { code, mode, wave: -1, host: client.id, phase: 'lobby', players: [], targets: [], nextTarget: 0, startsAt: 0, endsAt: 0 };
+    const room = { code, mode, wave: -1, host: null, phase: 'lobby', players: [], targets: [], nextTarget: 0, startsAt: 0, endsAt: 0 };
     if (mode === 'tournament') createTournament(room);
-    this.rooms.set(code, room); this.addPlayer(room, client, name);
+    this.rooms.set(code, room);
+    return room;
   }
   join(client, code, name) {
     const room = this.findRoom(code);
@@ -111,6 +118,7 @@ export class Arena {
   }
   findRoom(code) {
     const key = typeof code === 'string' ? code.toUpperCase().trim() : '';
+    if (this.inviteCode && key !== this.inviteCode) return null;
     const active = this.rooms.get(key);
     if (active) return active;
     const restored = this.tournamentStore?.load(key);
@@ -362,16 +370,16 @@ export class Arena {
   }
 }
 
-export function connectArena(server, options) {
+export function connectArena(server, { verifyClient, maxClients = 1000, ...options } = {}) {
   const arena = new Arena(options);
-  const wss = new WebSocketServer({ server, path: '/play', maxPayload: 2048 });
+  const wss = new WebSocketServer({ server, path: '/play', maxPayload: 2048, verifyClient });
   wss.on('connection', (ws, request) => {
     const origin = request.headers.origin;
     if (origin) {
       try { if (new URL(origin).host !== request.headers.host) { ws.close(1008, 'Origin rejected'); return; } }
       catch { ws.close(1008, 'Invalid origin'); return; }
     }
-    if (wss.clients.size > 1000) { ws.close(1013, 'Server full'); return; }
+    if (wss.clients.size > maxClients) { ws.close(1013, 'Server full'); return; }
     const client = { id: randomUUID(), send: data => { if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 256_000) ws.send(JSON.stringify(data)); } };
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
