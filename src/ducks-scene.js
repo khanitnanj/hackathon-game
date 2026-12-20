@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { DUCKS, DUCK_TYPES, duckParts, duckPositionAt } from '../shared/ducks.js';
 
 export function createDuckScene(canvas, onShoot) {
@@ -5,7 +6,11 @@ export function createDuckScene(canvas, onShoot) {
   let state = null, myId = null, offset = 0, active = false, disposed = false, raf = 0, view = { scale: 1, x: 0, y: 0 }, pointer = null, lastShot = -Infinity;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const oldLabel = canvas.getAttribute('aria-label'), oldCursor = canvas.style.cursor;
-  canvas.setAttribute('aria-label', `Retro Duck Hunt: เล็งเมาส์และคลิกยิงเป็ด มี 3 นัดต่อคู่ แข่งแย่งยิงเป็ด ${DUCKS.flights * 2} ตัว คะแนนแสดงในแถบผู้เล่น`);
+  function refreshLanguage(redraw = true) {
+    canvas.setAttribute('aria-label', t('ducksCanvas', DUCKS.flights * 2));
+    if (redraw) draw();
+  }
+  refreshLanguage(false);
   canvas.style.cursor = 'crosshair';
   const rect = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(w), Math.ceil(h)); };
   const text = (value, x, y, size = 20, color = '#fff5d8', align = 'left') => {
@@ -78,33 +83,33 @@ export function createDuckScene(canvas, onShoot) {
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 1000, 600); ctx.clip(); scenery();
     if (a) {
       a.ducks.forEach(duck => drawDuck(duck, now));
-      text(`PAIR ${Math.max(1, a.flight)} / ${a.flights}`, 27, 575, 21);
+      text(t('duckPair', Math.max(1, a.flight), a.flights), 27, 575, 21);
       const me = state.players.find(p => p.id === myId), ammo = me?.ammo || 0;
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; me && i < 3; i++) {
         const color = i < ammo ? '#ffe591' : '#506064';
         rect(785 + i * 23, 554, 12, 25, color); rect(788 + i * 23, 548, 6, 6, color);
       }
-      text(`${ammo} / 3`, 968, 575, 20, '#fff1ab', 'right');
+      if (me) text(`${ammo} / 3`, 968, 575, 20, '#fff1ab', 'right');
       const total = DUCKS.flights * 2, markerStart = (DUCKS.width - ((total - 1) * 25 + 17)) / 2;
       for (let i = 0; i < total; i++) {
         const result = a.results[i], current = i >= a.results.length && i < a.results.length + (a.stage === 'flying' || a.stage === 'escaping' ? 2 : 0);
         const owner = result && state.players.find(p => p.id === result.owner);
         rect(markerStart + i * 25, 515, 17, 10, owner?.color || (result ? '#75575b' : current ? '#fff1ab' : '#566b62'));
       }
-      if (a.stage === 'ready') banner('READY?', '3 SHOTS / 2 DUCKS');
+      if (a.stage === 'ready') banner(t('duckReady'), t('duckShots'));
       if (a.stage === 'between') {
         const hits = a.ducks.filter(d => d.status === 'hit').length;
-        banner(hits === 2 ? 'NICE SHOOTING!' : hits ? 'ONE GOT AWAY!' : 'THEY GOT AWAY!', `NEXT PAIR / ${Math.max(1, Math.ceil((a.stageEndsAt - now) / 1000))}`);
+        banner(t(hits === 2 ? 'duckPerfect' : hits ? 'duckOneAway' : 'duckBothAway'), t('duckNext', Math.max(1, Math.ceil((a.stageEndsAt - now) / 1000))));
       }
-      if (a.stage === 'escaping') text('FLY AWAY!', 500, 120, 32, '#703a3a', 'center');
+      if (a.stage === 'escaping') text(t('duckEscape'), 500, 120, 32, '#703a3a', 'center');
       if (a.stage === 'flying') {
         text(`${(Math.max(0, a.stageEndsAt - now) / 1000).toFixed(1)}s`, 973, 79, 26, '#173d45', 'right');
-        if (ammo === 0) { rect(354, 80, 292, 35, '#173d45'); text('NO AMMO / WAIT FOR PAIR', 500, 104, 17, '#fff1ab', 'center'); }
+        if (me && ammo === 0) { rect(354, 80, 292, 35, '#173d45'); text(t('duckNoAmmo'), 500, 104, 17, '#fff1ab', 'center'); }
       }
-      if (a.stage === 'done') banner('ROUND COMPLETE', `${total} DUCKS / RESULTS`);
+      if (a.stage === 'done') banner(t('duckDone'), t('duckResults', total));
     } else {
       const demo = { x: .57, y: .37, vx: .13, vy: -.11, spawnAt: now - 1100, type: 0, status: 'flying' };
-      drawDuck(demo, now); banner('RETRO DUCKS', '3 SHOTS / 2 DUCKS / FIRST HIT WINS');
+      drawDuck(demo, now); banner('RETRO DUCKS', t('duckDemo'));
     }
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i], age = (performance.now() - e.at) / (e.name ? 1200 : 650);
@@ -143,16 +148,20 @@ export function createDuckScene(canvas, onShoot) {
     effects.push({ ...point, color: '#fff8cf', at: performance.now() });
   }
   const observer = new ResizeObserver(resize); observer.observe(canvas);
-  canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerleave', leave); canvas.addEventListener('pointerdown', fire);
-  document.addEventListener('visibilitychange', resume); resize();
+  if (onShoot) {
+    canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerleave', leave); canvas.addEventListener('pointerdown', fire);
+  }
+  if (onShoot) document.addEventListener('visibilitychange', resume);
+  resize();
   return {
+    draw, refreshLanguage,
     sync(next, id) { state = next; myId = id; offset = (next?.now || Date.now()) - Date.now(); if (!active) draw(); },
-    setActive(value) { active = value; resume(); },
+    setActive(value) { active = value; if (onShoot) resume(); },
     burst(event) {
       if (!event.target || event.mode !== 'ducks') return;
       const player = state?.players.find(p => p.id === event.player);
       const delta = event.tourDelta === undefined ? event.delta : (event.tourDelta / 100).toFixed(2);
-      effects.push({ x: event.target.x, y: event.target.y, delta, name: player?.teamName ?? player?.name ?? 'Player', color: player?.color || '#fff8cf', at: performance.now() });
+      effects.push({ x: event.target.x, y: event.target.y, delta, name: player?.teamName ?? player?.name ?? t('player'), color: player?.color || '#fff8cf', at: performance.now() });
       if (!active) draw();
     },
     dispose() {

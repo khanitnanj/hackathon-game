@@ -6,6 +6,7 @@ import { duckMode } from './ducks-mode.js';
 import { memoryMode } from './memory-mode.js';
 import { shotEnd } from '../shared/shot.js';
 import { brawlEncoder } from '../shared/brawl-sync.js';
+import { createObserverBatch, OBSERVER_INTERVAL_MS } from './observer-batch.js';
 import { createTournament, finishTournamentStage, prepareTournamentStage, resumeHash, scoreTournamentHit, tournamentSnapshot, TOURNAMENT_READY } from './tournament.js';
 
 const arcadeModes = { ducks: duckMode, memory: memoryMode };
@@ -19,8 +20,32 @@ export class Arena {
     Object.assign(this, { now, random, seconds, countdown, tournamentStore, rooms: new Map() });
     if (singleTournament) {
       this.inviteCode = this.newRoom('tournament').code;
+      this.displayCode = this.inviteCode;
+      this.observers = new Set();
       this.onTournamentComplete = onTournamentComplete;
     }
+  }
+  // The office display follows the current tournament, never a player session.
+  // Peek has private lanes, so only seat 1's view and effects go to the display.
+  observerState(room) {
+    const lane = room.mode === 'peek' ? room.players.find(p => p.seat === 0)?.id : undefined;
+    const state = this.snapshot(room, lane);
+    const { stageIndex, totals, interrupted } = state.tournament;
+    return { ...state, lane, tournament: { stageIndex, totals, interrupted },
+      players: state.players.map(({ id, seat, color, teamName, connected, ready, score, denied }) =>
+        ({ id, seat, color, teamName, connected, ready, score, denied })) };
+  }
+  observe(client) {
+    this.observers.add(client);
+    if (this.podium) return client.send(this.podium);
+    const room = this.rooms.get(this.displayCode) ?? this.findRoom(this.inviteCode);
+    if (room) client.send(this.observerState(room));
+  }
+  display(room, event) {
+    if (!this.observers?.size || room.code !== this.displayCode) return;
+    if (event && room.mode === 'peek' && event.player !== room.players.find(p => p.seat === 0)?.id) return;
+    const message = event ?? this.observerState(room);
+    for (const viewer of this.observers) viewer.send(message);
   }
   error(client, message) { client.send({ type: 'error', message }); }
   snapshot(room, viewerId) {
@@ -34,6 +59,7 @@ export class Arena {
   broadcast(room, event) {
     if (event) {
       for (const player of room.players) if (room.mode !== 'peek' || event.owner === player.id) player.client?.send(event);
+      this.display(room, event);
     }
     if (room.tournament && room.phase === 'results') {
       finishTournamentStage(room);
@@ -41,11 +67,18 @@ export class Arena {
       this.saveTournament(room);
     }
     for (const player of room.players) player.client?.send(this.snapshot(room, player.id));
+    // Retain the podium until the first team of the next tournament joins.
+    if (room.code === this.inviteCode && room.players.length) {
+      this.displayCode = room.code;
+      this.podium = null;
+    }
+    this.display(room);
   }
   shot(room, player, direction, target, now) {
     const origin = room.mode === 'peek' ? PEEK_ORIGIN : SEATS[player.seat];
     const event = { type: 'shot', mode: room.mode, player: player.id, shots: player.shots, end: shotEnd(room.mode, origin, direction, target, now) };
     for (const p of room.players) if (p.client && (room.mode !== 'peek' || p.id === player.id)) p.client.send(event);
+    this.display(room, event);
   }
   addPlayer(room, client, name) {
     room.host ??= client.id;
@@ -94,7 +127,10 @@ export class Arena {
     if (room.tournament) {
       if (!player) return;
       this.detachTournamentTeam(room, player);
-      if (this.tournamentStore && room.tournament.retryAt === null && !room.players.some(p => p.connected)) this.rooms.delete(room.code);
+      if (this.tournamentStore && room.tournament.retryAt === null && !room.players.some(p => p.connected)) {
+        this.display(room);
+        this.rooms.delete(room.code);
+      }
       else this.broadcast(room);
       return;
     }
@@ -141,6 +177,7 @@ export class Arena {
     // Keep the finished scoreboard on connected screens. Only new arrivals
     // use the next room, and only after the previous export is safely saved.
     if (this.inviteCode === room.code && room.tournament.endedAt !== null) {
+      this.podium = this.observerState(room);
       this.inviteCode = this.newRoom('tournament').code;
       this.onTournamentComplete?.(room.code, room.tournament.id);
     }
@@ -289,6 +326,7 @@ export class Arena {
   }
   handle(client, message) {
     if (!message || typeof message !== 'object') return;
+    if (this.observers?.has(client) && message.type !== 'ping') return;
     switch (message.type) {
       case 'create': this.create(client, message.name, message.mode); break;
       case 'join': this.join(client, message.code, message.name); break;
@@ -308,9 +346,15 @@ export class Arena {
     for (const p of room.players) { p.ammo = PEEK.ammo; if (p.bot) p.nextBot = now + 350 + this.random() * 200; }
   }
   arcadeEvents(room, events) {
-    for (const p of room.players) if (p.client) for (const event of events) {
-      if (room.mode === 'memory' && ['hit', 'miss'].includes(event.type)) p.client.send({ type: 'shot', mode: 'memory', player: event.player, point: event.point });
-      if (!event.private || event.player === p.id) p.client.send(event);
+    for (const event of events) {
+      const shot = room.mode === 'memory' && ['hit', 'miss'].includes(event.type)
+        ? { type: 'shot', mode: 'memory', player: event.player, point: event.point } : null;
+      for (const p of room.players) if (p.client) {
+        if (shot) p.client.send(shot);
+        if (!event.private || event.player === p.id) p.client.send(event);
+      }
+      if (shot) this.display(room, shot);
+      if (!event.private) this.display(room, event);
     }
     this.broadcast(room);
   }
@@ -385,7 +429,7 @@ export class Arena {
   }
 }
 
-export function connectArena(server, { verifyClient, maxClients = 1000, ...options } = {}) {
+export function connectArena(server, { verifyClient, isObserver, maxClients = 1000, ...options } = {}) {
   const arena = new Arena(options);
   const wss = new WebSocketServer({ server, path: '/play', maxPayload: 2048, verifyClient });
   wss.on('connection', (ws, request) => {
@@ -394,13 +438,19 @@ export function connectArena(server, { verifyClient, maxClients = 1000, ...optio
       try { if (new URL(origin).host !== request.headers.host) { ws.close(1008, 'Origin rejected'); return; } }
       catch { ws.close(1008, 'Invalid origin'); return; }
     }
-    if (wss.clients.size > maxClients) { ws.close(1013, 'Server full'); return; }
+    const watching = isObserver?.(request);
+    // Reserve enough connections for four teams even if the screen link is shared.
+    if (wss.clients.size > maxClients || (watching && arena.observers.size >= maxClients - RULES.maxPlayers)) {
+      ws.close(1013, 'Server full'); return;
+    }
     const compact = new URLSearchParams(request.url.split('?')[1]).get('brawl') === '1';
-    let encode = compact && brawlEncoder();
+    const batch = watching && createObserverBatch(compact);
+    let encode = !watching && compact && brawlEncoder();
     const client = { id: randomUUID(), send(data) {
       if (ws.readyState !== WebSocket.OPEN) return;
+      if (batch && data.type !== 'hello' && data.type !== 'pong') return batch.add(data);
       if (ws.bufferedAmount >= 256_000) {
-        if (compact) encode = brawlEncoder();
+        if (encode) encode = brawlEncoder();
         return;
       }
       ws.send(JSON.stringify(encode ? encode(data) : data));
@@ -415,10 +465,24 @@ export function connectArena(server, { verifyClient, maxClients = 1000, ...optio
       catch { client.send({ type: 'error', message: 'ข้อความไม่ถูกต้อง' }); }
     });
     ws.on('error', () => ws.terminate());
-    ws.on('close', () => arena.leave(client));
+    ws.on('close', () => {
+      if (!arena.observers?.delete(client)) arena.leave(client);
+    });
     client.send({ type: 'hello', id: client.id, now: Date.now() });
+    if (watching) {
+      client.flush = now => {
+        if (ws.readyState !== WebSocket.OPEN) return;
+        const frame = batch.flush(now, ws.bufferedAmount >= 256_000);
+        if (frame) ws.send(JSON.stringify(frame));
+      };
+      arena.observe(client);
+    }
   });
   const tick = setInterval(() => arena.tick(), 50);
+  const display = isObserver && setInterval(() => {
+    const now = arena.now();
+    for (const viewer of arena.observers) viewer.flush(now);
+  }, OBSERVER_INTERVAL_MS);
   const heartbeat = setInterval(() => {
     for (const ws of wss.clients) {
       if (!ws.isAlive) { ws.terminate(); continue; }
@@ -426,6 +490,6 @@ export function connectArena(server, { verifyClient, maxClients = 1000, ...optio
       ws.ping();
     }
   }, 15000);
-  wss.on('close', () => { clearInterval(tick); clearInterval(heartbeat); });
+  wss.on('close', () => { clearInterval(tick); clearInterval(display); clearInterval(heartbeat); });
   return { arena, wss };
 }

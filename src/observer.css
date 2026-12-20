@@ -1,0 +1,105 @@
+body[data-screen="observer"] { min-width: 0; overflow: hidden; background: #101d37; }
+body[data-screen="observer"] #app {
+  --bar: clamp(68px, 10dvh, 108px);
+  --score: clamp(86px, 13dvh, 152px);
+  display: grid; grid-template-rows: var(--bar) minmax(0, 1fr) var(--score);
+  height: 100dvh; min-height: 0; color: #f7faff;
+}
+body[data-screen="observer"] #app::before { display: none; }
+.watch-header, .watch-brand, .watch-controls, .watch-scores li, .watch-clock {
+  display: flex; align-items: center;
+}
+.watch-header {
+  position: relative; z-index: 1; justify-content: space-between; padding: 0 2.5vw;
+  background: #132443; box-shadow: 0 3px 18px #0b1b3733;
+}
+.watch-brand { font: 700 clamp(20px, 2.4vw, 38px)/1 'Barlow Condensed', sans-serif; letter-spacing: .04em; }
+.watch-brand b { color: #92afff; }
+#watch-live {
+  display: inline-flex; align-items: center; gap: .5em; margin-left: 1.3vw;
+  font: 700 clamp(11px, 1vw, 18px)/1.5 'IBM Plex Sans Thai', sans-serif; letter-spacing: .08em;
+  background: #384766; border-radius: 6px; padding: 4px 9px;
+}
+#watch-live::before { content: ''; height: .55em; width: .55em; border-radius: 50%; background: currentColor; }
+[data-online="true"] #watch-live { color: #83f2ce; background: #1c4652; }
+.watch-title { position: absolute; left: 50%; transform: translateX(-50%); text-align: center; white-space: nowrap; }
+#watch-stage { display: block; font-size: clamp(11px, 1.6dvh, 18px); font-weight: 500; color: #b5c8f3; letter-spacing: .08em; }
+#watch-game { font-size: clamp(19px, 3.5dvh, 40px); line-height: 1.24; }
+.watch-controls { gap: 1.3vw; }
+#watch-language { display: flex; }
+#watch-fullscreen { display: grid; place-items: center; padding: 8px; background: transparent; border-radius: 8px; }
+#watch-fullscreen:hover { background: #304874; }
+.watch-camera { position: relative; overflow: hidden; display: grid; place-items: center; background: #e8edf5; }
+.watch-camera :is(#arena, #arcade-arena) {
+  position: absolute; width: 100%; height: 100%; inset: 0; pointer-events: none; cursor: default;
+}
+.watch-clock {
+  position: absolute; top: 2.5%; left: 1.5%; padding: .6em 1em; flex-direction: column;
+  color: white; border-radius: 13px; background: #102344ed; box-shadow: 0 5px 16px #13274721;
+  font-size: clamp(12px, 1.5dvh, 20px); font-weight: 500; max-width: 28%;
+}
+#watch-time { font: 700 clamp(26px, 4.5dvh, 58px)/1.15 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+#watch-detail { color: #ccdcff; text-align: center; overflow-wrap: anywhere; }
+.watch-banner {
+  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center;
+  background: radial-gradient(ellipse, #16294ae8, #0b1b33a1); backdrop-filter: blur(5px);
+  padding: 2vh 6vw; text-align: center; overflow-wrap: anywhere;
+}
+#watch-label { color: #bbd3ff; text-transform: uppercase; font-size: clamp(14px, 2.3dvh, 30px); font-weight: 600; letter-spacing: .1em; }
+#watch-headline { font-size: clamp(28px, min(6vw, 9dvh), 120px); line-height: 1.18; margin: 1.5dvh 0; max-width: 100%; }
+#watch-hint { font-size: clamp(14px, 2.8dvh, 32px); line-height: 1.6; max-width: 52ch; }
+#watch-steps { display: flex; gap: 7px; margin-top: 3.5dvh; }
+#watch-steps i { width: clamp(30px, 4vw, 88px); height: 6px; border-radius: 8px; background: #8fa6d04d; }
+#watch-steps i.filled { background: #92b2ff; }
+[data-phase="tournament-results"][data-online="true"] #watch-label { color: #ffe7a5; }
+[data-phase="tournament-results"] #watch-headline { font-size: clamp(23px, min(5vw, 7dvh), 96px); }
+[data-phase="tournament-results"] #watch-hint { font: 700 clamp(38px, 8dvh, 104px)/1.05 'Barlow Condensed', sans-serif; color: #ffe7a5; }
+[data-phase="countdown"][data-online="true"] #watch-headline { font: 800 22dvh/1 'Barlow Condensed', sans-serif; }
+.watch-scores {
+  display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 1px; background: #455577;
+  list-style: none; padding: 0; margin: 0;
+}
+.watch-scores li {
+  border-top: 5px solid var(--team); padding: 0 1.4vw; gap: 1vw;
+  background: linear-gradient(103deg, color-mix(in srgb, var(--team) 20%, #132441), #132441 80%);
+}
+.watch-seat {
+  display: grid; place-items: center; flex: none; color: #111f39; background: color-mix(in srgb, var(--team) 75%, white);
+  width: 1.5em; height: 1.65em; border-radius: .5em .5em .5em .13em;
+  font: 800 clamp(16px, 2vw, 38px)/1 'Barlow Condensed', sans-serif;
+}
+.watch-scores li div { min-width: 0; line-height: 1.35; }
+.watch-scores strong, .watch-scores small { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.watch-scores strong { font-size: clamp(14px, 1.55vw, 36px); }
+.watch-scores small { margin-top: .25em; color: #c0cfea; font-size: clamp(11px, 1vw, 22px); }
+.watch-scores b { margin-left: auto; font: 700 clamp(22px, 3vw, 68px)/1 'Barlow Condensed', sans-serif; }
+.watch-scores .is-leader b { color: #ffe7a5; }
+.watch-scores .is-ready small { color: #84f3ce; }
+@media (max-width: 740px) {
+  .watch-header { padding: 0 10px; }
+  .watch-brand { display: block; font-size: 17px; }
+  #watch-live { display: flex; width: fit-content; margin: 3px 0 0; padding: 1px 5px; font-size: 9px; }
+  #watch-language button { font-size: 11px; min-width: 0; padding: 4px; }
+  #watch-fullscreen { padding: 3px; }
+  #watch-fullscreen svg { width: 17px; }
+  #watch-stage { font-size: 10px; letter-spacing: 0; }
+  #watch-game { font-size: 16px; }
+  .watch-clock { padding: 5px 8px; font-size: 10px; }
+  #watch-time { font-size: 22px; }
+}
+@media (max-width: 610px) {
+  body[data-screen="observer"] #app { --score: 148px; }
+  .watch-scores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .watch-scores li { padding: 0 2vw; gap: 2vw; border-top-width: 3px; }
+  .watch-brand { font-size: 14px; }
+  .watch-title { left: 45%; }
+  #watch-game { font-size: 14px; }
+  #watch-stage { font-size: 9px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  body[data-screen="observer"] #app { --bar: 50px; --score: 58px; }
+  .watch-scores li { border-top-width: 3px; }
+  .watch-clock { padding: 3px 8px; }
+  #watch-time { font-size: 20px; }
+  #watch-headline { margin: .6dvh 0; }
+}

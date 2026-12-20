@@ -20,6 +20,37 @@ button, input, dialog { pointer-events: auto; }
 .brand-icon svg { width: 27px; height: 31px; }
 .edition { padding: 6px 9px; border: 1px solid #98abc44f; border-radius: 4px; color: #74849d; font-size: 9px; letter-spacing: 1px; }
 .tools { display: flex; gap: 17px; margin-left: auto; align-items: center; }
+.language-picker {
+  display: inline-flex; align-items: center; flex: none; gap: 2px;
+  padding: 3px; border-radius: 12px; background: #e6edf9; border: 1px solid #cbd9ee;
+}
+.language-picker button {
+  padding: 5px 12px; min-width: 48px; min-height: 30px; background: transparent;
+  border-radius: 8px; font-size: 13px; font-weight: 600; line-height: 1.4; color: #425a80;
+}
+.language-picker button:hover { background: #f6f9ff; }
+.language-picker [aria-pressed="true"], .language-picker [aria-pressed="true"]:hover {
+  color: white; background: #365fd2; box-shadow: 0 2px 5px #233f8530;
+}
+.language-picker button:focus-visible { outline-offset: 1px; }
+.stage-language { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px; }
+.create-language { margin: -6px 0 14px; }
+body[data-screen="playing"] .tools .language-picker { display: none; }
+#join-dialog p, #join-dialog label { color: #526682; }
+@media (max-width: 990px) {
+  .topbar .edition { display: none; }
+  .topbar .tools { gap: 7px; }
+}
+@media (max-width: 600px) {
+  .topbar { gap: 8px; }
+  .topbar .tools .connection, .topbar .tools .how-link { display: none; }
+  .topbar .tools .language-picker button { min-width: 38px; padding-inline: 7px; }
+  .topbar .tools { gap: 3px; }
+  .topbar .tools .connection:has(button) { display: flex; }
+}
+@media (max-width: 350px) {
+  .topbar .brand-icon { display: none; }
+}
 .connection { display: flex; align-items: center; gap: 7px; font-size: 11px; color: #798aa4; }
 .connection i { height: 5px; width: 5px; border-radius: 50%; background: #df755f; }
 .online .connection i { background: #5b9a72; }
@@ -349,6 +380,15 @@ body[data-screen='playing'] #arcade-arena { inset: 150px 24px 128px; width: calc
   padding: 10px 12px; margin: 5px 0 12px; color: var(--ink); background: white;
 }
 #tournament-ready { width: min(545px, calc(100% - 24px)); }
+@media (max-height: 520px) and (min-width: 620px) {
+  #join-dialog[open] {
+    display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr;
+    width: min(680px, calc(100% - 32px)); column-gap: 24px; padding: 18px 22px;
+  }
+  #join-dialog .dialog-top { margin-bottom: 10px; }
+  #join-dialog form { grid-area: 1 / 2 / 4 / 3; margin: 0; }
+  #join-dialog #room-code { font-size: 32px; padding: 5px; margin: 5px 0 12px; }
+}
 #tournament-ready p, #create-tournament-dialog p, #tournament-ready label, #create-tournament-dialog label { color: #526682; }
 .tournament-room { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
 .tournament-room button { background: none; padding: 0; color: #375692; font-size: 13px; }

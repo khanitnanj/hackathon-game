@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import * as THREE from 'three';
 import { CHAMBER, COLORS, SEATS, aimTarget, positionAt, RULES } from '../shared/game.js';
 import { PEEK_ORIGIN, aimPeekTarget, peekPositionAt, peekAppearance } from '../shared/peek.js';
@@ -5,7 +6,7 @@ import { shotEnd } from '../shared/shot.js';
 import { createPeekStage } from './peek-stage.js';
 import { createPeekFigure, peekSightAt } from './peek-actors.js';
 
-export function createArena(canvas, onShoot, onEmpty) {
+export function createArena(canvas, onShoot, onEmpty, { observer = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
@@ -148,13 +149,17 @@ export function createArena(canvas, onShoot, onEmpty) {
     reticle.hidden = true;
     if (!value) { ammo = 0; ammoWave = -1; firedAt = -Infinity; pointer.set(0, 0); clearEffects(); }
     const origin = mode === 'peek' ? PEEK_ORIGIN : SEATS[seat];
-    if (active) { camera.position.copy(origin); camera.rotation.set(origin.pitch ?? .12, origin.yaw, 0); }
+    if (observer && mode === 'brawl') {
+      // A fixed diagonal view keeps all four firing positions around the glass.
+      camera.position.set(18, 14, 20);
+      camera.lookAt(0, 0, 0);
+    } else if (active) { camera.position.copy(origin); camera.rotation.set(origin.pitch ?? .12, origin.yaw, 0); }
     for (const [id, avatar] of avatars) avatar.visible = mode !== 'peek' && (!active || id !== myId);
     resize();
   }
   function setMode(value) {
     if (mode === value) return;
-    canvas.setAttribute('aria-label', value === 'peek' ? 'สนามยิงอาร์เคด เลื่อนเป้าเล็งด้วยเมาส์ ยิงโจรที่โผล่หลังกำแพงและลัง วงเตือนเขียว เหลือง แดงบอกเวลาที่เหลือ ระวังเจ้าหญิงตัวประกันและโจรปลอมข้อมือชมพู สองนัดต่อชุด' : 'เวทีสี่เหลี่ยม ลูกบอลผู้เล่นสี่สีเด้งในห้องกระจก');
+    canvas.setAttribute('aria-label', value === 'peek' ? t('peekCanvas') : t('brawlCanvas'));
     mode = value; sync([]); brawlStage.visible = mode !== 'peek'; peekStage.visible = mode === 'peek';
     const peek = mode === 'peek', background = peek ? '#b8cecc' : '#e8edf5';
     scene.background.set(background); scene.fog.color.set(background);
@@ -169,12 +174,16 @@ export function createArena(canvas, onShoot, onEmpty) {
     for (const avatar of avatars.values()) avatar.visible = false;
   }
   function resize() {
-    camera.aspect = innerWidth / innerHeight;
-    camera.fov = Math.max(fov, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(mode === 'peek' ? 38 : 35)) / camera.aspect)));
-    const ratio = mode === 'brawl' ? Math.min(devicePixelRatio, 1.5, Math.sqrt(1800000 / (innerWidth * innerHeight))) * quality : Math.min(devicePixelRatio, 1.5);
+    const width = observer ? canvas.clientWidth : innerWidth, height = observer ? canvas.clientHeight : innerHeight;
+    if (!width || !height) return;
+    camera.aspect = width / height;
+    const overview = observer && mode === 'brawl';
+    const halfWidth = overview ? 27 : mode === 'peek' ? 38 : 35;
+    camera.fov = Math.max(overview ? 42 : fov, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(halfWidth)) / camera.aspect)));
+    const ratio = mode === 'brawl' ? Math.min(devicePixelRatio, 1.5, Math.sqrt(1800000 / (width * height))) * quality : Math.min(devicePixelRatio, 1.5);
     camera.updateProjectionMatrix();
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
-    renderer.setSize(innerWidth, innerHeight);
+    renderer.setSize(width, height, !observer);
   }
   resize(); window.addEventListener('resize', resize);
   function look(event) {
@@ -189,7 +198,7 @@ export function createArena(canvas, onShoot, onEmpty) {
     camera.rotation.y = THREE.MathUtils.clamp(camera.rotation.y - event.movementX * sensitivity, yaw - .85, yaw + .85);
     camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - event.movementY * sensitivity, -.3, .7);
   }
-  document.addEventListener('mousemove', look);
+  if (!observer) document.addEventListener('mousemove', look);
   const raycaster = new THREE.Raycaster(), direction = new THREE.Vector3();
   function shoot(event) {
     if (!active || event.button !== 0 || (mode !== 'peek' && !freeAim && document.pointerLockElement !== canvas) || performance.now() - lastShot < RULES.shotMs) return;
@@ -214,7 +223,7 @@ export function createArena(canvas, onShoot, onEmpty) {
     }
     tracer({ player: myId, end, at: mode === 'peek' ? firedAt : performance.now() });
   }
-  canvas.addEventListener('pointerdown', shoot);
+  if (!observer) canvas.addEventListener('pointerdown', shoot);
   function burst(target, color) {
     const tint = new THREE.Color(color);
     for (let i = 0; i < (reducedMotion ? 4 : 14) && particles.length < sparks.instanceMatrix.count; i++) {
@@ -251,7 +260,7 @@ export function createArena(canvas, onShoot, onEmpty) {
   }
   function reveal(target) {
     const group = new THREE.Group(), figure = peekFigures.revealed.clone(); figure.scale.setScalar(target.radius); group.add(figure);
-    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTexture('เจ้าหญิงปลอมตัว!', '#8b294b', '#fff0f5', 768, 160), depthTest: false }));
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTexture(t('disguised'), '#8b294b', '#fff0f5', 768, 160), depthTest: false }));
     label.position.y = 1.65; label.scale.set(2.2, .46, 1); group.add(label);
     group.position.set(target.x, target.y, target.z + .01); scene.add(group); reveals.push({ group, label, life: .9 });
   }
@@ -259,14 +268,14 @@ export function createArena(canvas, onShoot, onEmpty) {
   const front = new THREE.Vector3();
   function frame() {
     timer.update(); const dt = Math.min(Math.max(timer.getDelta(), 0), .1), elapsed = timer.getElapsed(), visualNow = performance.now();
-    if (!active) {
+    if (!active && !observer) {
       if (mode === 'peek') { camera.position.set(0, 4.4, 17); camera.lookAt(0, 1.6, -1); }
       else { const angle = reducedMotion ? .55 : .55 + Math.sin(elapsed * .08) * .06; camera.position.set(24 * Math.sin(angle), 11.5, 24 * Math.cos(angle)); camera.lookAt(0, 2.4, 0); }
     }
     const now = Date.now() + offset;
     if (active && mode === 'brawl') {
       lastBallFrame = now;
-      slowFrames = dt > .025 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
+      slowFrames = dt > (observer ? .045 : .025) ? slowFrames + 1 : Math.max(0, slowFrames - 2);
       if (slowFrames >= 24 && quality > .7) {
         quality = Math.max(.7, quality - .15);
         slowFrames = 0;
@@ -323,9 +332,9 @@ export function createArena(canvas, onShoot, onEmpty) {
     reticle.classList.toggle('is-fired', visualNow - firedAt < 100);
     renderer.render(scene, camera);
   }
-  renderer.setAnimationLoop(frame);
-  return { sync, setPlayers, setActive, setMode, burst, tracer, reveal, get freeAim() { return mode === 'peek' || freeAim; }, setFreeAim(value) { freeAim = value; pointer.set(0, 0); }, setSensitivity(value) { sensitivity = value; },
-    setVisible(value) { canvas.hidden = !value; renderer.setAnimationLoop(value ? frame : null); },
+  if (!observer) renderer.setAnimationLoop(frame);
+  return { draw: frame, sync, setPlayers, setActive, setMode, burst, tracer, reveal, get freeAim() { return mode === 'peek' || freeAim; }, setFreeAim(value) { freeAim = value; pointer.set(0, 0); }, setSensitivity(value) { sensitivity = value; },
+    setVisible(value) { canvas.hidden = !value; if (!observer) renderer.setAnimationLoop(value ? frame : null); },
     get ammo() { return ammo; }, setAmmo(value, wave) { ammo = wave !== ammoWave ? value : Math.min(ammo, value); ammoWave = wave; reticle.classList.toggle('is-empty', ammo === 0); },
     setFov(value) { fov = value; resize(); }, async lock() { if (mode !== 'peek' && !freeAim) await canvas.requestPointerLock?.(); },
     dispose() { renderer.setAnimationLoop(null); clearEffects(); reticle.remove(); sightGeo.dispose(); sightMaterials.forEach(m => m.dispose()); timer.dispose(); renderer.dispose(); window.removeEventListener('resize', resize); document.removeEventListener('mousemove', look); canvas.removeEventListener('pointerdown', shoot); motionPreference.removeEventListener('change', motionChanged); } };

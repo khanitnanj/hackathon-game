@@ -26,6 +26,8 @@ for (const input of [tunnel.stdout, tunnel.stderr]) {
       printed = true;
       console.log('ส่งลิงก์นี้ให้ทั้ง 4 ทีม ทุกคนที่มีลิงก์เข้าห้องได้');
       console.log(url + room.invitation);
+      console.log('ลิงก์ Observer สำหรับจอถ่ายทอดสด ดูได้อย่างเดียว');
+      console.log(url + room.observer);
     }
     if (line.includes('ERR') && !stopping) console.error(line);
   });

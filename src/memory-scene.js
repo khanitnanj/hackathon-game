@@ -1,15 +1,15 @@
+import { t } from './i18n.js';
 import { MEMORY, makeMemoryRound, memoryPositionAt } from '../shared/memory.js';
 import { TOURNAMENT_POINTS } from '../shared/tournament.js';
 import { tourDeltaText } from './tournament-ui.js';
 
 const starPoints = tourDeltaText(TOURNAMENT_POINTS.memoryStar);
 const forbiddenPoints = tourDeltaText(-TOURNAMENT_POINTS.memoryForbidden);
-
 const PHASES = {
-  memorize: ['จำให้แม่น!', 'ดาว +3  ·  กากบาท −3'],
-  shuffle: ['ตามลูกเดิมให้ทัน', 'ห้ามยิงระหว่างสลับตำแหน่ง'],
-  fire: ['ยิง!', 'คนละ 1 นัด · ใครถึงก่อน ได้ก่อน'],
-  reveal: ['เฉลย!', 'ดาว +3  ·  กากบาท −3  ·  ลูกอื่น 0'],
+  memorize: ['memorize', 'starTrap'],
+  shuffle: ['track', 'noFire'],
+  fire: ['fire', 'oneShotEach'],
+  reveal: ['reveal', 'starTrapOther'],
 };
 
 export function createMemoryScene(canvas, onShoot) {
@@ -23,7 +23,11 @@ export function createMemoryScene(canvas, onShoot) {
   const effects = [], tracers = [];
   const previousCursor = canvas.style.cursor;
   canvas.style.cursor = 'crosshair';
-  canvas.setAttribute('aria-label', 'จำดาวและระวังลูกกากบาทในกลุ่มลูกโป่ง 13 ลูก ยิงได้คนละหนึ่งนัดเมื่อขึ้นคำว่ายิง');
+  function refreshLanguage(redraw = true) {
+    canvas.setAttribute('aria-label', t('memoryCanvas'));
+    if (redraw) draw();
+  }
+  refreshLanguage(false);
 
   function pill(x, y, w, h, fill, stroke) {
     ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2);
@@ -94,7 +98,7 @@ export function createMemoryScene(canvas, onShoot) {
       ctx.setLineDash([4, 6]); ctx.strokeStyle = player?.color || '#80918d'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
       ctx.globalAlpha = 1;
       pill(-48, -10, 96, 24, player?.color || '#637f86');
-      text((player?.teamName ?? player?.name ?? 'ยิงแล้ว').slice(0, 10), 0, 2, 12, '#fff', 700);
+      text((player?.teamName ?? player?.name ?? t('used')).slice(0, 10), 0, 2, 12, '#fff', 700);
       ctx.restore(); return;
     }
     ctx.strokeStyle = '#6f8780'; ctx.lineWidth = 1.5;
@@ -123,7 +127,7 @@ export function createMemoryScene(canvas, onShoot) {
     }
     if (revealed && claimed) {
       pill(-45, -74, 90, 22, player?.color || '#637f86');
-      text((player?.teamName ?? player?.name ?? 'ยิงแล้ว').slice(0, 10), 0, -63, 12, '#fff', 700);
+      text((player?.teamName ?? player?.name ?? t('used')).slice(0, 10), 0, -63, 12, '#fff', 700);
     }
     ctx.restore();
   }
@@ -137,23 +141,23 @@ export function createMemoryScene(canvas, onShoot) {
     background();
     const [title, hint] = PHASES[board.stage] || PHASES.memorize;
     const subtitle = state?.tournament && (board.stage === 'memorize' || board.stage === 'reveal')
-      ? `ดาว ${starPoints}  ·  กากบาท ${forbiddenPoints}` : hint;
+      ? t('starTrapTour', starPoints, forbiddenPoints) : t(hint);
     const localPlayer = state?.players?.find(p => p.id === myId);
     const used = board.stage === 'fire' && (firedRound === board.round || localPlayer?.ammo === 0);
-    text(used ? 'ยิงแล้ว!' : title, 500, 63, 32, board.stage === 'fire' ? '#236a60' : '#263c52', 800);
-    text(used ? 'รอดูว่าใครจำแม่นที่สุด' : subtitle, 500, 96, 16, '#466273', 500);
+    text(t(used ? 'shotFired' : title), 500, 63, 32, board.stage === 'fire' ? '#236a60' : '#263c52', 800);
+    text(used ? t('checkMemory') : subtitle, 500, 96, 16, '#466273', 500);
     pill(38, 49, 154, 36, '#ffffffc9', '#b3cec3'); text('MEMORY HEIST', 115, 68, 13, '#476c65', 800);
-    pill(816, 49, 145, 36, '#ffffffc9', '#b3cec3'); text(`รอบ ${board.round} / ${board.totalRounds}`, 888, 68, 17, '#476c65', 700);
+    pill(816, 49, 145, 36, '#ffffffc9', '#b3cec3'); text(t('round', board.round, board.totalRounds), 888, 68, 17, '#476c65', 700);
     if (board.stageEndsAt && state?.phase === 'playing') {
       const fraction = Math.max(0, Math.min(1, (board.stageEndsAt - now) / (board.stageEndsAt - board.stageStartedAt)));
       pill(350, 119, 300, 5, '#bbd6cc');
       if (fraction > .01) pill(350, 119, 300 * fraction, 5, board.stage === 'fire' ? '#448b7c' : '#cfad59');
     }
-    if (board.stage === 'shuffle') text(`สลับ ${board.pass} / 4`, 500, 557, 17, '#466273', 700);
+    if (board.stage === 'shuffle') text(t('pass', board.pass), 500, 557, 17, '#466273', 700);
     else if (board.stage === 'fire') {
       pill(370, 539, 260, 36, used ? '#dce8e1' : '#2d766c');
-      text(used ? 'กระสุนหมด · รอเฉลย' : 'มีโอกาสเพียง 1 นัด', 500, 558, 17, used ? '#48665a' : '#fff', 700);
-    } else text(board.stage === 'reveal' ? 'ใครแย่งดาวได้? เช็กคะแนนด้านบน' : 'จำสัญลักษณ์ แล้วตามลูกโป่งให้ทัน', 500, 558, 17, '#466273', 600);
+      text(used ? t('waitReveal') : t('onlyOne'), 500, 558, 17, used ? '#48665a' : '#fff', 700);
+    } else text(board.stage === 'reveal' ? t('checkScores') : t('trackHint'), 500, 558, 17, '#466273', 600);
     // Draw moving balloons last so their paths remain visible across stationary ones.
     const ordered = [...board.balloons].sort((a, b) => Number(Boolean(board.moves?.some(m => m.id === a.id))) - Number(Boolean(board.moves?.some(m => m.id === b.id))));
     for (const ball of ordered) balloon(ball, board, now);
@@ -215,11 +219,14 @@ export function createMemoryScene(canvas, onShoot) {
   function leave() { pointer = null; }
   function motionChanged() { reduced = reduceMotion.matches; }
   const observer = new ResizeObserver(resize); observer.observe(canvas);
-  canvas.addEventListener('pointerdown', shoot); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerleave', leave);
+  if (onShoot) {
+    canvas.addEventListener('pointerdown', shoot); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerleave', leave);
+  }
   reduceMotion.addEventListener('change', motionChanged);
   resize();
 
   return {
+    draw, refreshLanguage,
     sync(value, playerId) {
       state = value; myId = playerId;
       if (value?.now) offset = value.now - Date.now();
@@ -230,8 +237,8 @@ export function createMemoryScene(canvas, onShoot) {
       if (active === value) return;
       active = value;
       cancelAnimationFrame(frame);
-      if (active) frame = requestAnimationFrame(animate);
-      else { pointer = null; effects.length = tracers.length = 0; draw(); }
+      if (!active) { pointer = null; effects.length = tracers.length = 0; draw(); }
+      else if (onShoot) frame = requestAnimationFrame(animate);
     },
     tracer,
     burst(event) {
@@ -239,7 +246,7 @@ export function createMemoryScene(canvas, onShoot) {
       if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
       const delta = event.delta || 0;
       const label = event.tourDelta !== undefined ? tourDeltaText(event.tourDelta)
-        : delta > 0 ? `+${delta}` : delta < 0 ? `−${-delta}` : event.stolen ? 'ช้าไป!' : '0';
+        : delta > 0 ? `+${delta}` : delta < 0 ? `−${-delta}` : event.stolen ? t('tooLate') : '0';
       effects.push({ x: point.x, y: point.y, at: performance.now(), label, color: delta > 0 ? '#8c640f' : delta < 0 ? '#a53947' : '#285969' });
       if (effects.length > 16) effects.shift();
     },

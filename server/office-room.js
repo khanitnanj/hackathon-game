@@ -19,7 +19,11 @@ export async function startOfficeRoom(dist, results, { onTournamentComplete } = 
   const page = html.replace('</head>', '<meta name="aim-office" content="' + (onTournamentComplete ? 'github' : 'local') + '"></head>');
   const ticket = '/invite/' + randomUUID();
   const cookie = 'aim_party_room=' + randomUUID();
-  const allowed = req => (req.headers.cookie || '').split(/;\s*/).includes(cookie);
+  const observerTicket = '/observe/' + randomUUID();
+  const observerCookie = 'aim_party_observer=' + randomUUID();
+  const observerPage = html.replace('</head>', '<meta name="aim-observer" content="true"></head>');
+  const allowed = (req, credential) => (req.headers.cookie || '').split(/;\s*/).includes(credential);
+  const isObserver = req => new URLSearchParams(req.url.split('?')[1]).get('observer') === '1';
   const server = createServer((req, res) => {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -27,19 +31,20 @@ export async function startOfficeRoom(dist, results, { onTournamentComplete } = 
     res.setHeader('X-Frame-Options', 'DENY');
     const path = req.url.split('?')[0];
     if (req.method === 'GET' || req.method === 'HEAD') {
-      if (path === ticket) {
+      if (path === ticket || path === observerTicket) {
+        const observer = path === observerTicket;
         const active = ticket + '?room=' + arena.inviteCode;
-        if (req.url !== active) {
+        if (!observer && req.url !== active) {
           res.writeHead(302, { Location: active });
           return res.end();
         }
         const local = req.headers.host === '127.0.0.1:' + server.address().port;
-        res.setHeader('Set-Cookie', cookie + '; HttpOnly; SameSite=Lax; Path=/' + (local ? '' : '; Secure'));
+        res.setHeader('Set-Cookie', (observer ? observerCookie : cookie) + '; HttpOnly; SameSite=Lax; Path=/' + (local ? '' : '; Secure'));
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        return res.end(page);
+        return res.end(observer ? observerPage : page);
       }
       const asset = assets.get(path);
-      if (asset && allowed(req)) {
+      if (asset && (allowed(req, cookie) || allowed(req, observerCookie))) {
         res.writeHead(200, { 'Content-Type': asset.type + '; charset=utf-8' });
         return res.end(asset.body);
       }
@@ -52,7 +57,8 @@ export async function startOfficeRoom(dist, results, { onTournamentComplete } = 
     onTournamentComplete,
     tournamentStore: new TournamentStore(results),
     maxClients: 16,
-    verifyClient: ({ req }) => allowed(req),
+    isObserver,
+    verifyClient: ({ req }) => allowed(req, isObserver(req) ? observerCookie : cookie),
   });
   server.listen(0, '127.0.0.1');
   try { await once(server, 'listening'); }
@@ -60,6 +66,7 @@ export async function startOfficeRoom(dist, results, { onTournamentComplete } = 
   return {
     origin: 'http://127.0.0.1:' + server.address().port,
     invitation: ticket,
+    observer: observerTicket,
     get code() { return arena.inviteCode; },
     close() {
       for (const ws of wss.clients) ws.terminate();
