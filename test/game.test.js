@@ -26,6 +26,31 @@ function setup() {
   return { arena, room, clients, advance, shoot };
 }
 
+test('four simultaneous misses carry counters without resending the 40 balls', () => {
+  const { arena, room, clients } = setup();
+  const miss = { type: 'shoot', direction: { x: 0, y: 1, z: 0 }, targetId: null };
+  for (const peer of clients) peer.messages.length = 0;
+  for (const peer of clients) arena.handle(peer, miss);
+  for (const peer of clients) {
+    assert.deepEqual(peer.messages.filter(m => m.type === 'shot').map(m => m.shots), [1, 1, 1, 1]);
+    assert.equal(peer.messages.some(m => m.type === 'state'), false);
+  }
+  assert.equal(room.targets.length, 40);
+});
+
+test('Brawl checks the frame shown to the shooter within a bounded lag window', () => {
+  for (const [delay, expected] of [[110, 1], [500, 0]]) {
+    const { arena, room, clients, advance } = setup();
+    const shotAt = arena.now(), origin = SEATS[0];
+    const ball = { id: 99, owner: clients[0].id, x: 0, y: origin.y, z: 0, radius: .3, vx: 2, vy: 0, vz: 0, spawnAt: shotAt };
+    room.targets = [ball];
+    advance(delay);
+    const length = Math.hypot(.18, origin.z);
+    arena.shoot(clients[0], { shotAt, targetId: ball.id, direction: { x: -.18 / length, y: 0, z: -origin.z / length } });
+    assert.equal(room.players[0].score, expected);
+  }
+});
+
 test('color briefing precedes the countdown, cannot score, and does not consume round time', () => {
   let now = 1000;
   const arena = new Arena({ now: () => now }), messages = [];

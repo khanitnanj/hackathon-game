@@ -8,7 +8,7 @@ import { TournamentStore } from './tournament.js';
 
 // Only publish the game entry point and the JS/CSS it references. The regular
 // production build also contains the submission documents and presentation.
-export async function startOfficeRoom(dist, results) {
+export async function startOfficeRoom(dist, results, { onTournamentComplete } = {}) {
   const html = readFileSync(join(dist, 'index.html'), 'utf8');
   const assets = new Map();
   for (const [, url, ext] of html.matchAll(/(?:href|src)="(\/assets\/[\w-]+\.(css|js))"/g)) {
@@ -16,6 +16,7 @@ export async function startOfficeRoom(dist, results) {
   }
   if (!assets.size) throw new Error('Missing AIM PARTY build assets');
 
+  const page = html.replace('</head>', '<meta name="aim-office" content="' + (onTournamentComplete ? 'github' : 'local') + '"></head>');
   const ticket = '/invite/' + randomUUID();
   const cookie = 'aim_party_room=' + randomUUID();
   const allowed = req => (req.headers.cookie || '').split(/;\s*/).includes(cookie);
@@ -27,10 +28,15 @@ export async function startOfficeRoom(dist, results) {
     const path = req.url.split('?')[0];
     if (req.method === 'GET' || req.method === 'HEAD') {
       if (path === ticket) {
+        const active = ticket + '?room=' + arena.inviteCode;
+        if (req.url !== active) {
+          res.writeHead(302, { Location: active });
+          return res.end();
+        }
         const local = req.headers.host === '127.0.0.1:' + server.address().port;
         res.setHeader('Set-Cookie', cookie + '; HttpOnly; SameSite=Lax; Path=/' + (local ? '' : '; Secure'));
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        return res.end(html);
+        return res.end(page);
       }
       const asset = assets.get(path);
       if (asset && allowed(req)) {
@@ -43,6 +49,7 @@ export async function startOfficeRoom(dist, results) {
   });
   const { arena, wss } = connectArena(server, {
     singleTournament: true,
+    onTournamentComplete,
     tournamentStore: new TournamentStore(results),
     maxClients: 16,
     verifyClient: ({ req }) => allowed(req),
@@ -52,7 +59,8 @@ export async function startOfficeRoom(dist, results) {
   catch (error) { wss.close(); throw error; }
   return {
     origin: 'http://127.0.0.1:' + server.address().port,
-    invitation: ticket + '?room=' + arena.inviteCode,
+    invitation: ticket,
+    get code() { return arena.inviteCode; },
     close() {
       for (const ws of wss.clients) ws.terminate();
       wss.close();

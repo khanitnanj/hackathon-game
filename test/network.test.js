@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { WebSocket } from 'ws';
 import { connectArena } from '../server/game-server.js';
+import { restoreBrawlTargets } from '../shared/brawl-sync.js';
 import { SEATS, aimTarget, positionAt, RULES, canSabotage, remainingBalls, brawlSpeed } from '../shared/game.js';
 
 test('real WebSockets: four distinct sides share 40 moving balls, lock enemies, and synchronize scores', { timeout: 15000 }, async () => {
@@ -16,7 +17,7 @@ test('real WebSockets: four distinct sides share 40 moving balls, lock enemies, 
     const old = peer.messages.find(predicate); if (old) return Promise.resolve(old);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { peer.ws.off('message', listener); reject(new Error('No matching game message')); }, 4000);
-      function listener(raw) { const m = JSON.parse(raw); if (predicate(m)) { clearTimeout(timer); peer.ws.off('message', listener); resolve(m); } }
+      function listener() { const m = peer.messages.at(-1); if (predicate(m)) { clearTimeout(timer); peer.ws.off('message', listener); resolve(m); } }
       peer.ws.on('message', listener);
     });
   }
@@ -32,8 +33,17 @@ test('real WebSockets: four distinct sides share 40 moving balls, lock enemies, 
   }
   try {
     for (let i = 0; i < 5; i++) {
-      const peer = { ws: new WebSocket(`ws://127.0.0.1:${server.address().port}/play`), messages: [] };
-      peer.ws.on('message', raw => peer.messages.push(JSON.parse(raw))); peers.push(peer); await once(peer.ws, 'open'); peer.id = (await wait(peer, m => m.type === 'hello')).id;
+      const peer = { ws: new WebSocket(`ws://127.0.0.1:${server.address().port}/play${i % 2 ? '?brawl=1' : ''}`), messages: [], patches: 0 };
+      peer.ws.on('message', raw => {
+        const m = JSON.parse(raw);
+        if (m.type === 'state') {
+          if (m.targetIds) peer.patches++;
+          m.targets = restoreBrawlTargets(m, peer.latest);
+          peer.latest = m;
+        }
+        peer.messages.push(m);
+      });
+      peers.push(peer); await once(peer.ws, 'open'); peer.id = (await wait(peer, m => m.type === 'hello')).id;
     }
     send(0, { type: 'create', name: 'Host' }); const { code } = await wait(peers[0], m => m.type === 'joined');
     for (let i = 1; i < 4; i++) { send(i, { type: 'join', code, name: `Player ${i + 1}` }); await wait(peers[i], m => m.type === 'joined'); }
@@ -55,6 +65,8 @@ test('real WebSockets: four distinct sides share 40 moving balls, lock enemies, 
     for (let i = 0; i < 4; i++) { send(i, shot(arena.snapshot(room), room.players[i], peers[i].id)); await wait(peers[i], m => m.type === 'hit' && m.player === peers[i].id); }
     const scores = await Promise.all(peers.slice(0, 4).map(p => wait(p, m => m.type === 'state' && m.players.every(player => player.score === 1))));
     for (const state of scores) assert.deepEqual(state.targets, scores[0].targets);
+    assert.equal(peers[0].patches, 0);
+    assert.ok(peers[1].patches > 0);
     for (const peer of peers.slice(0, 4)) {
       assert.ok(peer.messages.some(m => m.type === 'shot' && m.player !== peer.id && m.mode === 'brawl' && Object.values(m.end).every(Number.isFinite)), 'remote tracers cross the real socket');
     }
@@ -69,7 +81,11 @@ test('real WebSockets: four distinct sides share 40 moving balls, lock enemies, 
         const next = shot(arena.snapshot(room), player, player.id);
         if (!next) continue;
         send(index, next);
-        const received = await wait(peers[index], m => m.type === 'state' && m.players.find(p => p.id === player.id).score > before);
+        const scored = m => m.type === 'state' && m.players.find(p => p.id === player.id)?.score > before;
+        const received = await wait(peers[index], scored);
+        const compact = await wait(peers[1], scored);
+        const full = await wait(peers[0], scored);
+        assert.deepEqual(compact.targets, full.targets);
         const pace = brawlSpeed(remainingBalls(received.players)); paces.push(pace);
         assert.equal(received.brawlSpeed, pace);
         for (const target of received.targets) {

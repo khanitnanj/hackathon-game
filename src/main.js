@@ -1,5 +1,6 @@
 import './style.css';
 import { createArena } from './arena.js';
+import { restoreBrawlTargets } from '../shared/brawl-sync.js';
 import { RULES, COLORS, SEATS, canSabotage, makeBall, ranking, remainingBalls } from '../shared/game.js';
 import { PEEK } from '../shared/peek.js';
 import { DUCKS } from '../shared/ducks.js';
@@ -41,6 +42,7 @@ let arcadeScene, viewMode, lastArcadeStage = '';
 const isPeek = () => state?.mode === 'peek';
 const accuracy = p => p.shots ? Math.round((state?.mode === 'brawl' ? p.score + p.sabotaged : p.hits) / p.shots * 100) : 0;
 const app = $('#app'), linkCode = new URLSearchParams(location.search).get('room')?.toUpperCase().slice(0, 5) || '';
+const office = document.querySelector('meta[name="aim-office"]')?.content;
 app.innerHTML = `
 <header class="topbar"><button class="brand" data-action="home" aria-label="AIM PARTY หน้าหลัก"><span class="brand-icon">${icon('ball')}</span><span>AIM<b>PARTY</b></span></button><span class="edition">HACKATHON EDITION</span><div class="tools"><span class="connection"><i></i><span id="connection">กำลังเชื่อมต่อ</span></span><button class="how-link" data-action="how">วิธีเล่น</button><button class="icon-button" data-action="sound" aria-label="ปิดเสียง">${icon('sound')}</button><button class="icon-button" data-action="settings" aria-label="ตั้งค่า">${icon('settings')}</button></div></header>
 <main id="screen"></main>
@@ -63,6 +65,17 @@ app.insertAdjacentHTML('beforeend', `<dialog id="create-tournament-dialog" aria-
   <form id="create-tournament-form"><label for="team-name">ชื่อทีมประจำเครื่อง</label><input id="team-name" maxlength="20" required autofocus />
   <button class="button primary" type="submit">สร้างห้อง ${icon('trophy')}</button></form>
 </dialog>`);
+
+if (office) {
+  $('#join-dialog h2').textContent = 'เข้าร่วม Tournament';
+  $('#join-dialog p').textContent = office === 'github'
+    ? 'เมื่อแข่งจบ ระบบจะเผยแพร่ชื่อทีมและคะแนนบน GitHub สาธารณะ กรุณาใช้ชื่อทีมที่แชร์ได้'
+    : 'ใส่ชื่อทีมเพื่อเข้าร่วมการแข่งขัน เมื่อครบ 4 ทีมแล้วให้ทุกทีมกดพร้อม';
+  $('#room-code').readOnly = true;
+  $('#join-name').value = '';
+  $('#join-name').placeholder = 'ชื่อทีม';
+  $('#join-name').required = true;
+}
 
 function toast(message) {
   const toast = $('#toast');
@@ -245,7 +258,14 @@ function render() {
     dialog.addEventListener('cancel', event => event.preventDefault());
     dialog.showModal();
   }
-  if (changed && screen === 'tournament-results') $('#tournament-results-heading').focus();
+  if (changed && screen === 'tournament-results') {
+    $('#tournament-results-heading').focus();
+    if (office) {
+      const next = $('.tournament-results [data-action="leave"]');
+      next.dataset.action = 'next-tournament';
+      next.textContent = 'เข้าร่วมรอบถัดไป';
+    }
+  }
 }
 
 function updateHud() {
@@ -332,7 +352,7 @@ function connection(value) {
 }
 function connect() {
   clearTimeout(reconnectTimer);
-  socket = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/play`);
+  socket = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/play?brawl=1`);
   socket.addEventListener('open', () => {
     connection(true);
     const code = new URLSearchParams(location.search).get('room')?.toUpperCase();
@@ -355,11 +375,19 @@ function connect() {
     if (m.type === 'state') {
       const previousPhase = state?.phase, previousPlayer = state?.players.find(p => p.id === myId);
       const wasUnlocked = state?.mode === 'brawl' && previousPlayer && canSabotage(previousPlayer);
-      state = m; chosenMode = m.mode; offset = m.now - Date.now() + ping / 2; render();
+      if (m.targetIds) m.targets = restoreBrawlTargets(m, state);
+      // Don't move every ball back and forth as individual packets arrive late.
+      if (m.mode !== 'brawl' || previousPhase !== 'playing') offset = m.now - Date.now() + ping / 2;
+      state = m; chosenMode = m.mode; render();
       if (m.phase === 'briefing' && previousPhase !== 'briefing') lastCount = 0;
       if (previousPhase !== 'playing' && m.phase === 'playing') sound('go');
       if (m.phase === 'playing' && m.mode === 'brawl' && !wasUnlocked && canSabotage(m.players.find(p => p.id === myId))) { toast('เก็บลูกของตัวเองหมดแล้ว! ไปตัดลูกของเพื่อนได้'); sound('go'); }
       if (m.phase !== previousPhase && ['results', 'tournament-ready', 'tournament-results'].includes(m.phase)) { if (previousPhase) sound('go'); feed = []; }
+    }
+    if (m.type === 'shot' && m.mode === 'brawl' && m.player === myId && state?.phase === 'playing') {
+      const me = state.players.find(p => p.id === myId);
+      me.shots = m.shots ?? me.shots + 1;
+      $('#my-accuracy').textContent = `${accuracy(me)}%`;
     }
     if (m.type === 'shot' && m.player !== myId) {
       if (m.mode === 'memory') arcadeScene?.tracer(m);
@@ -394,7 +422,12 @@ function connect() {
     if (m.type === 'empty') { sound('empty'); feedback(state?.mode === 'memory' ? 'ใช้สิทธิ์ยิงแล้ว รอรอบถัดไป' : 'กระสุนหมด รอเป้าชุดถัดไป'); }
     if (m.type === 'miss') { sound('miss'); if (isPeek() || isArcade()) feedback(m.stolen ? 'เพื่อนยิงลูกนี้ไปก่อนแล้ว' : 'ยิงพลาด'); else if (m.stolen) feedback('ลูกนี้ถูกยิงไปแล้ว'); }
     if (m.type === 'error') { autoStart = false; toast(m.message); }
-    if (m.type === 'pong') { ping = Math.max(1, Math.round(performance.now() - m.sent)); offset = m.now - Date.now() + ping / 2; connection(true); }
+    if (m.type === 'pong') {
+      ping = Math.max(1, Math.round(performance.now() - m.sent));
+      const sample = m.now - Date.now() + ping / 2;
+      offset = state?.mode === 'brawl' && state.phase === 'playing' ? offset + Math.max(-3, Math.min(3, sample - offset)) : sample;
+      connection(true);
+    }
     if (m.type === 'left' || m.type === 'session-replaced') {
       state = null; feed = []; history.replaceState(null, '', location.pathname); render();
       if (m.type === 'session-replaced') toast('ทีมนี้เชื่อมต่อผ่านแท็บอื่นแล้ว');
@@ -445,7 +478,8 @@ app.addEventListener('click', async event => {
     case 'leave': send({ type: 'leave' }); break;
     case 'rematch': send({ type: 'rematch' }); break;
     case 'copy-code': if (state) copy(state.code); break;
-    case 'share': if (state) copy(`${location.origin}${location.pathname}?room=${state.code}`); break;
+    case 'next-tournament': if (!state?.tournament?.savePending) location.replace(location.pathname); break;
+    case 'share': if (state) copy(location.origin + location.pathname + (office ? '' : '?room=' + state.code)); break;
     case 'sound': muted = !muted; $('[data-action="sound"]').innerHTML = icon(muted ? 'mute' : 'sound'); $('[data-action="sound"]').setAttribute('aria-label', muted ? 'เปิดเสียง' : 'ปิดเสียง'); if (!muted) sound('hit'); break;
     case 'reconnect': if (!online && socket?.readyState !== WebSocket.CONNECTING) connect(); break;
   }

@@ -24,7 +24,8 @@ async function fixture(t) {
   assert.equal(response.status, 200);
   assert.match(response.headers.get('set-cookie'), /HttpOnly/);
   const cookie = response.headers.get('set-cookie').split(';')[0];
-  return { ...room, cookie, code: invite.searchParams.get('room'), wsUrl: room.origin.replace('http:', 'ws:') + '/play' };
+  assert.equal(new URL(response.url).searchParams.get('room'), room.code);
+  return { ...room, cookie, wsUrl: room.origin.replace('http:', 'ws:') + '/play' };
 }
 
 test('only the office invitation grants access to built game assets and WebSockets', async t => {

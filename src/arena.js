@@ -7,7 +7,6 @@ import { createPeekFigure, peekSightAt } from './peek-actors.js';
 
 export function createArena(canvas, onShoot, onEmpty) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#e8edf5'); scene.fog = new THREE.Fog('#e8edf5', 28, 65);
@@ -18,7 +17,7 @@ export function createArena(canvas, onShoot, onEmpty) {
   renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0002; key.shadow.normalBias = .025;
   Object.assign(key.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 55 }); key.shadow.camera.updateProjectionMatrix();
-  const boxGeo = new THREE.BoxGeometry(1, 1, 1), sphereGeo = new THREE.SphereGeometry(1, 28, 20);
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1), sphereGeo = new THREE.SphereGeometry(1, 20, 14);
   const materials = new Map();
   const mat = color => { if (!materials.has(color)) materials.set(color, new THREE.MeshStandardMaterial({ color, roughness: .65 })); return materials.get(color); };
   function box(w, h, d, x, y, z, color) { const m = new THREE.Mesh(boxGeo, mat(color)); m.scale.set(w, h, d); m.position.set(x, y, z); scene.add(m); return m; }
@@ -39,7 +38,8 @@ export function createArena(canvas, onShoot, onEmpty) {
   }
   const { x: wallX, z: wallZ, floor, ceiling } = CHAMBER;
   const glass = new THREE.Mesh(new THREE.BoxGeometry(wallX * 2, ceiling - floor, wallZ * 2),
-    new THREE.MeshPhysicalMaterial({ color: '#b9dff5', transparent: true, opacity: .065, roughness: .12, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false }));
+    new THREE.MeshPhongMaterial({ color: '#b9dff5', transparent: true, opacity: .065, shininess: 70, side: THREE.DoubleSide, depthWrite: false }));
+  glass.material.forceSinglePass = true;
   glass.position.y = (floor + ceiling) / 2; scene.add(glass);
   box(wallX * 2, .1, wallZ * 2, 0, floor - .05, 0, '#d6e5ef');
   const chamberGrid = new THREE.GridHelper(wallX * 2, 12, '#9ebacf', '#c4d7e5'); chamberGrid.position.y = floor + .01; scene.add(chamberGrid);
@@ -72,11 +72,24 @@ export function createArena(canvas, onShoot, onEmpty) {
   scene.add(brawlStage);
   const peekStage = createPeekStage(textTexture); peekStage.visible = false; scene.add(peekStage);
 
-  const ballMaterials = COLORS.map(color => new THREE.MeshPhysicalMaterial({ color, roughness: .25, metalness: .02, clearcoat: 1, clearcoatRoughness: .18 }));
+  const ballColors = COLORS.map(color => new THREE.Color(color));
   const badgeMaterials = COLORS.map((_, index) => new THREE.SpriteMaterial({ map: textTexture(String(index + 1), '#ffffff', null, 128, 128), transparent: true }));
   const seamGeo = new THREE.TorusGeometry(.99, .025, 6, 32), seamMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .3 });
   const haloGeo = new THREE.TorusGeometry(1.15, .035, 6, 40);
   const haloMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .9 });
+  function batch(geometry, material, limit = RULES.initial * RULES.maxPlayers) {
+    const mesh = new THREE.InstancedMesh(geometry, material, limit);
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.count = 0;
+    scene.add(mesh);
+    return mesh;
+  }
+  const balls = batch(sphereGeo, new THREE.MeshStandardMaterial({ roughness: .25, metalness: .02 }));
+  const seams = batch(seamGeo, seamMat), halos = batch(haloGeo, haloMat);
+  const sparks = batch(boxGeo, new THREE.MeshStandardMaterial({ roughness: .65 }), 256);
+  const batches = [balls, seams, halos, sparks], transform = new THREE.Matrix4(), spin = new THREE.Quaternion(), angles = new THREE.Euler();
+  let lastBallFrame, slowFrames = 0, quality = 1;
   const peekFigures = Object.fromEntries(['bandit', 'princess', 'disguised', 'revealed', 'captive'].map(look => [look, createPeekFigure(look)]));
   const sightGeo = new THREE.RingGeometry(.94, 1, 48);
   const sightMaterials = ['#43e8ad', '#ffd364', '#ff6853'].map(color => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
@@ -125,15 +138,13 @@ export function createArena(canvas, onShoot, onEmpty) {
         const sight = new THREE.Mesh(sightGeo, sightMaterials[0]); sight.position.set(0, .3, -.015); sight.visible = false; group.add(sight); group.userData.sight = sight;
         group.userData.peek = true; scene.add(group); meshes.set(t.id, group); continue;
       }
-      group.add(new THREE.Mesh(sphereGeo, ballMaterials[index]));
-      const seam = new THREE.Mesh(seamGeo, seamMat); group.add(seam);
       const badge = new THREE.Sprite(badgeMaterials[index]); badge.scale.set(.85, .85, 1); group.add(badge);
-      const halo = new THREE.Mesh(haloGeo, haloMat); group.add(halo);
-      group.userData = { badge, halo, seam }; scene.add(group); meshes.set(t.id, group);
+      group.userData = { badge, color: ballColors[index] }; scene.add(group); meshes.set(t.id, group);
     }
   }
   function setActive(value, nextSeat = 0) {
     active = value; seat = nextSeat;
+    lastBallFrame = undefined;
     reticle.hidden = true;
     if (!value) { ammo = 0; ammoWave = -1; firedAt = -Infinity; pointer.set(0, 0); clearEffects(); }
     const origin = mode === 'peek' ? PEEK_ORIGIN : SEATS[seat];
@@ -153,14 +164,17 @@ export function createArena(canvas, onShoot, onEmpty) {
     fill.color.set(peek ? '#b6d6e3' : '#bccaff'); fill.intensity = peek ? .6 : 1.3;
     renderer.toneMappingExposure = peek ? 1 : 1.1;
     renderer.shadowMap.enabled = peek; renderer.shadowMap.needsUpdate = true;
-    for (const p of particles) scene.remove(p.mesh); particles.length = 0;
+    particles.length = 0;
     clearEffects();
     for (const avatar of avatars.values()) avatar.visible = false;
   }
   function resize() {
     camera.aspect = innerWidth / innerHeight;
     camera.fov = Math.max(fov, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(mode === 'peek' ? 38 : 35)) / camera.aspect)));
-    camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+    const ratio = mode === 'brawl' ? Math.min(devicePixelRatio, 1.5, Math.sqrt(1800000 / (innerWidth * innerHeight))) * quality : Math.min(devicePixelRatio, 1.5);
+    camera.updateProjectionMatrix();
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    renderer.setSize(innerWidth, innerHeight);
   }
   resize(); window.addEventListener('resize', resize);
   function look(event) {
@@ -185,10 +199,10 @@ export function createArena(canvas, onShoot, onEmpty) {
       const r = canvas.getBoundingClientRect(); pointer.set((event.clientX - r.left) / r.width * 2 - 1, 1 - (event.clientY - r.top) / r.height * 2);
       camera.updateMatrixWorld(true); raycaster.setFromCamera(pointer, camera); direction.copy(raycaster.ray.direction);
     } else camera.getWorldDirection(direction);
-    const now = Date.now() + offset;
+    const now = mode === 'brawl' && lastBallFrame != null ? lastBallFrame : Date.now() + offset;
     const target = mode === 'peek' ? aimPeekTarget(direction, targets, now) : aimTarget(direction, targets, SEATS[seat], now);
     if (mode === 'peek') ammo--;
-    if (onShoot({ direction: { x: direction.x, y: direction.y, z: direction.z }, targetId: target?.id ?? null }) === false) { if (mode === 'peek') ammo++; return; }
+    if (onShoot({ direction: { x: direction.x, y: direction.y, z: direction.z }, targetId: target?.id ?? null, shotAt: now }) === false) { if (mode === 'peek') ammo++; return; }
     const end = shotEnd(mode, mode === 'peek' ? PEEK_ORIGIN : SEATS[seat], direction, target, now);
     if (mode === 'peek') {
       firedAt = performance.now();
@@ -202,9 +216,10 @@ export function createArena(canvas, onShoot, onEmpty) {
   }
   canvas.addEventListener('pointerdown', shoot);
   function burst(target, color) {
-    for (let i = 0; i < (reducedMotion ? 4 : 14); i++) {
-      const mesh = new THREE.Mesh(boxGeo, mat(color)); mesh.position.set(target.x, target.y, target.z); mesh.scale.set(.045, .09, .02); scene.add(mesh);
-      particles.push({ mesh, life: .65, velocity: new THREE.Vector3((Math.random() - .5) * 3, Math.random() * 3, (Math.random() - .5) * 3) });
+    const tint = new THREE.Color(color);
+    for (let i = 0; i < (reducedMotion ? 4 : 14) && particles.length < sparks.instanceMatrix.count; i++) {
+      const mesh = new THREE.Object3D(); mesh.position.copy(target); mesh.scale.set(.045, .09, .02);
+      particles.push({ mesh, tint, life: .65, velocity: new THREE.Vector3((Math.random() - .5) * 3, Math.random() * 3, (Math.random() - .5) * 3) });
     }
   }
   function clearEffects() {
@@ -249,6 +264,17 @@ export function createArena(canvas, onShoot, onEmpty) {
       else { const angle = reducedMotion ? .55 : .55 + Math.sin(elapsed * .08) * .06; camera.position.set(24 * Math.sin(angle), 11.5, 24 * Math.cos(angle)); camera.lookAt(0, 2.4, 0); }
     }
     const now = Date.now() + offset;
+    if (active && mode === 'brawl') {
+      lastBallFrame = now;
+      slowFrames = dt > .025 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
+      if (slowFrames >= 24 && quality > .7) {
+        quality = Math.max(.7, quality - .15);
+        slowFrames = 0;
+        resize();
+      }
+    }
+    for (const mesh of batches) mesh.count = 0;
+    spin.setFromEuler(angles.set(now * .0003, now * .0004, .25));
     for (const target of targets) {
       const group = meshes.get(target.id), p = target.kind === 'peek' ? peekPositionAt(target, now) : positionAt(target, now); group.position.set(p.x, p.y, p.z);
       if (group.userData.peek) {
@@ -258,13 +284,23 @@ export function createArena(canvas, onShoot, onEmpty) {
         continue;
       }
       front.copy(camera.position).sub(group.position).normalize(); group.userData.badge.position.copy(front.multiplyScalar(1.04));
-      group.userData.halo.visible = active && target.owner === myId; group.userData.halo.quaternion.copy(camera.quaternion);
-      group.userData.seam.rotation.set(now * .0003, now * .0004, .25);
+      balls.setColorAt(balls.count, group.userData.color);
+      balls.setMatrixAt(balls.count++, transform.compose(group.position, group.quaternion, group.scale));
+      seams.setMatrixAt(seams.count++, transform.compose(group.position, spin, group.scale));
+      if (active && target.owner === myId) halos.setMatrixAt(halos.count++, transform.compose(group.position, camera.quaternion, group.scale));
     }
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]; p.life -= dt;
-      if (p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); continue; }
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
       p.velocity.y -= dt * 5; p.mesh.position.addScaledVector(p.velocity, dt); p.mesh.rotation.x += dt * 4; p.mesh.rotation.y += dt * 3;
+      p.mesh.updateMatrix();
+      sparks.setColorAt(sparks.count, p.tint);
+      sparks.setMatrixAt(sparks.count++, p.mesh.matrix);
+    }
+    for (const mesh of batches) {
+      mesh.visible = mesh.count > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
     for (let i = tracers.length - 1; i >= 0; i--) {
       const t = tracers[i], age = (visualNow - t.at) / 1000;

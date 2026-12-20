@@ -3,16 +3,22 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { startOfficeRoom } from './office-room.js';
+import { createScorePublisher } from './office-issues.js';
 
 const local = process.env.LOCALAPPDATA && resolve(process.env.LOCALAPPDATA, 'AimParty/QuickTunnel/cloudflared.exe');
 const executable = process.env.CLOUDFLARED_PATH || (local && existsSync(local) ? local : 'cloudflared');
 const root = resolve(import.meta.dirname, '..');
-const room = await startOfficeRoom(resolve(root, 'dist-office'), resolve(root, 'results/office'));
+const results = resolve(root, 'results/office');
+const publish = process.argv.includes('--github');
+const room = await startOfficeRoom(resolve(root, 'dist-office'), results, {
+  onTournamentComplete: publish ? createScorePublisher(results) : undefined,
+});
 const tunnel = spawn(executable, ['tunnel', '--url', room.origin], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
 
 let stopping = false;
 let printed = false;
-console.log('กำลังเปิด Cloudflare Quick Tunnel สำหรับ Tournament หนึ่งห้อง กด Ctrl+C เพื่อปิด');
+console.log('กำลังเปิด Cloudflare Quick Tunnel ลิงก์เดียวสำหรับทุกรอบ กด Ctrl+C เพื่อปิด');
+if (publish) console.log('เมื่อแข่งจบ ชื่อทีมและคะแนนจะถูกเผยแพร่ใน GitHub Issues ของ khanitnanj/hackathon-game');
 for (const input of [tunnel.stdout, tunnel.stderr]) {
   createInterface({ input }).on('line', line => {
     const url = line.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com(?=\s|$)/i)?.[0];

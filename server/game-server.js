@@ -5,6 +5,7 @@ import { PEEK, PEEK_ORIGIN, aimPeekTarget, makePeekWave, peekPositionAt } from '
 import { duckMode } from './ducks-mode.js';
 import { memoryMode } from './memory-mode.js';
 import { shotEnd } from '../shared/shot.js';
+import { brawlEncoder } from '../shared/brawl-sync.js';
 import { createTournament, finishTournamentStage, prepareTournamentStage, resumeHash, scoreTournamentHit, tournamentSnapshot, TOURNAMENT_READY } from './tournament.js';
 
 const arcadeModes = { ducks: duckMode, memory: memoryMode };
@@ -14,9 +15,12 @@ function reset(player) { Object.assign(player, { score: 0, shots: 0, ammo: 0, hi
 const allTeams = room => room.players.length === RULES.maxPlayers && room.players.every(player => player.connected);
 
 export class Arena {
-  constructor({ now = Date.now, random = Math.random, seconds = RULES.seconds, countdown = RULES.countdown, tournamentStore, singleTournament = false } = {}) {
+  constructor({ now = Date.now, random = Math.random, seconds = RULES.seconds, countdown = RULES.countdown, tournamentStore, singleTournament = false, onTournamentComplete } = {}) {
     Object.assign(this, { now, random, seconds, countdown, tournamentStore, rooms: new Map() });
-    if (singleTournament) this.inviteCode = this.newRoom('tournament').code;
+    if (singleTournament) {
+      this.inviteCode = this.newRoom('tournament').code;
+      this.onTournamentComplete = onTournamentComplete;
+    }
   }
   error(client, message) { client.send({ type: 'error', message }); }
   snapshot(room, viewerId) {
@@ -40,7 +44,7 @@ export class Arena {
   }
   shot(room, player, direction, target, now) {
     const origin = room.mode === 'peek' ? PEEK_ORIGIN : SEATS[player.seat];
-    const event = { type: 'shot', mode: room.mode, player: player.id, end: shotEnd(room.mode, origin, direction, target, now) };
+    const event = { type: 'shot', mode: room.mode, player: player.id, shots: player.shots, end: shotEnd(room.mode, origin, direction, target, now) };
     for (const p of room.players) if (p.client && (room.mode !== 'peek' || p.id === player.id)) p.client.send(event);
   }
   addPlayer(room, client, name) {
@@ -129,12 +133,18 @@ export class Arena {
     try {
       this.tournamentStore?.save(room);
       room.tournament.retryAt = null;
-      return true;
     } catch (error) {
       if (room.tournament.retryAt === null) console.error(`Cannot save tournament ${room.code}`, error);
       room.tournament.retryAt = this.now() + 5000;
       return false;
     }
+    // Keep the finished scoreboard on connected screens. Only new arrivals
+    // use the next room, and only after the previous export is safely saved.
+    if (this.inviteCode === room.code && room.tournament.endedAt !== null) {
+      this.inviteCode = this.newRoom('tournament').code;
+      this.onTournamentComplete?.(room.code, room.tournament.id);
+    }
+    return true;
   }
   detachTournamentTeam(room, player) {
     player.client = null;
@@ -263,13 +273,19 @@ export class Arena {
       player.ammo--;
     }
     player.lastShot = now; player.shots++;
-    const target = room.mode === 'peek' ? aimPeekTarget(message.direction, room.targets.filter(t => t.owner === player.id), now) : aimTarget(message.direction, room.targets, SEATS[player.seat], now);
-    this.shot(room, player, message.direction, target, now);
+    // Check the ray against the frame the player saw, bounded by server time.
+    // Claimed balls stay gone. Cooldowns, scores and round deadlines use now.
+    const shotAt = room.mode === 'brawl' && Number.isFinite(message.shotAt)
+      ? Math.min(now, Math.max(room.startsAt, now - 150, message.shotAt)) : now;
+    const target = room.mode === 'peek' ? aimPeekTarget(message.direction, room.targets.filter(t => t.owner === player.id), now)
+      : aimTarget(message.direction, room.targets.filter(t => t.spawnAt <= shotAt), SEATS[player.seat], shotAt);
+    this.shot(room, player, message.direction, target, shotAt);
     if (target?.id === message.targetId && target) {
       if (this.claim(room, player, target)) return;
       client.send({ type: 'blocked', message: 'ยิงลูกของตัวเองที่เหลืออยู่ให้หมดก่อน!' });
     } else client.send({ type: 'miss', stolen: message.targetId !== null && !room.targets.some(t => t.id === message.targetId) });
-    this.broadcast(room);
+    // A Brawl miss only changes the shot counter, already included in 'shot'.
+    if (room.mode === 'peek') this.broadcast(room);
   }
   handle(client, message) {
     if (!message || typeof message !== 'object') return;
@@ -363,8 +379,7 @@ export class Arena {
           for (const axis of ['x', 'y', 'z']) direction[axis] /= length;
         }
         this.shot(room, bot, direction, accurate ? hit : null, now);
-        if (accurate && hit && this.claim(room, bot, hit)) continue;
-        this.broadcast(room);
+        if (accurate && hit) this.claim(room, bot, hit);
       }
     }
   }
@@ -380,7 +395,16 @@ export function connectArena(server, { verifyClient, maxClients = 1000, ...optio
       catch { ws.close(1008, 'Invalid origin'); return; }
     }
     if (wss.clients.size > maxClients) { ws.close(1013, 'Server full'); return; }
-    const client = { id: randomUUID(), send: data => { if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 256_000) ws.send(JSON.stringify(data)); } };
+    const compact = new URLSearchParams(request.url.split('?')[1]).get('brawl') === '1';
+    let encode = compact && brawlEncoder();
+    const client = { id: randomUUID(), send(data) {
+      if (ws.readyState !== WebSocket.OPEN) return;
+      if (ws.bufferedAmount >= 256_000) {
+        if (compact) encode = brawlEncoder();
+        return;
+      }
+      ws.send(JSON.stringify(encode ? encode(data) : data));
+    } };
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
     let windowStart = Date.now(), count = 0;
